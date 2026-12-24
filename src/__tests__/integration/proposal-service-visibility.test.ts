@@ -13,6 +13,16 @@ const hoisted = vi.hoisted(() => ({
   execute: vi.fn(),
 }));
 
+/**
+ * The three superseded test proposals (t_75420659) — pinned as literals so this
+ * test fails loudly if the exclusion set ever drifts.
+ */
+const SUPERSEDED_IDS = [
+  "78e3f80475dce5426739434ac674b0c0",
+  "c302dfce08e1c80ef74142b56be000e1",
+  "52f113c0b7a0accf7eb43c66a3c744fc",
+];
+
 vi.mock("@/lib/db", () => ({ db: { execute: hoisted.execute } }));
 
 function proposalRow(overrides: Record<string, unknown> = {}) {
@@ -69,32 +79,38 @@ describe("listProposals — non-public statuses", () => {
     const result = await listProposals({ status: ProposalStatus.PENDING_REVIEW, limit: 20, offset: 0 });
     expect(result.proposals).toHaveLength(1);
     const queries = hoisted.execute.mock.calls.map((c) => (c[0] as { sql: string }).sql);
-    expect(queries.every((sql) => !sql.includes("NOT IN"))).toBe(true);
+    // t_75420659 adds an id NOT IN for superseded test proposals — the drafts
+    // "status NOT IN" clause is what must be absent on explicit filters.
+    expect(queries.every((sql) => !sql.includes("status NOT IN"))).toBe(true);
   });
 
   it("excludes drafts from the unfiltered list", async () => {
     const { listProposals } = await import("@/lib/proposal-service");
     const result = await listProposals({ limit: 20, offset: 0 });
     expect(result.proposals).toHaveLength(1);
-    // The NOT IN clause protects both COUNT and SELECT queries.
+    // The NOT IN clauses protect both COUNT and SELECT queries: drafts
+    // (status NOT IN) + superseded test proposals (id NOT IN, t_75420659).
     const queries = hoisted.execute.mock.calls.map((c) => (c[0] as { sql: string }).sql);
-    expect(queries.filter((sql) => sql.includes("NOT IN"))).toHaveLength(2);
-    // COUNT carries just the exclusion args; the SELECT appends limit/offset.
+    expect(queries.filter((sql) => sql.includes("status NOT IN"))).toHaveLength(2);
+    expect(queries.filter((sql) => sql.includes("id NOT IN"))).toHaveLength(2);
+    // COUNT carries the exclusion args; the SELECT appends limit/offset.
     const countStmt = hoisted.execute.mock.calls.find(
       (c) => (c[0] as { sql: string }).sql.startsWith("SELECT COUNT"),
     )![0] as { args: unknown[] };
-    expect(countStmt.args).toEqual(["DRAFT"]);
+    expect(countStmt.args).toEqual([...SUPERSEDED_IDS, "DRAFT"]);
     const listStmt = hoisted.execute.mock.calls.find(
       (c) => (c[0] as { sql: string }).sql.includes("LIMIT"),
     )![0] as { args: unknown[] };
-    expect(listStmt.args).toEqual(["DRAFT", 20, 0]);
+    expect(listStmt.args).toEqual([...SUPERSEDED_IDS, "DRAFT", 20, 0]);
   });
 
-  it("keeps explicit public status filters working (no NOT IN clause)", async () => {
+  it("keeps explicit public status filters working (no drafts NOT IN clause)", async () => {
     const { listProposals } = await import("@/lib/proposal-service");
     await listProposals({ status: ProposalStatus.ACTIVE, limit: 20, offset: 0 });
     const queries = hoisted.execute.mock.calls.map((c) => (c[0] as { sql: string }).sql);
-    expect(queries.every((sql) => !sql.includes("NOT IN"))).toBe(true);
+    // t_75420659: id NOT IN (superseded) is always present; the drafts
+    // "status NOT IN" clause must be absent on explicit status filters.
+    expect(queries.every((sql) => !sql.includes("status NOT IN"))).toBe(true);
     const listStmt = hoisted.execute.mock.calls.find(
       (c) => (c[0] as { sql: string }).sql.includes("LIMIT"),
     )![0] as { args: unknown[] };

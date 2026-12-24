@@ -192,6 +192,22 @@ const SORT_COLUMNS: Record<string, string> = {
   votesFor: "votes_for",
 };
 
+/**
+ * Superseded test proposals (t_75420659, operator directive 2026-11-08).
+ * These three early "Governance parameter" entries were standalone test votes
+ * that FAILED/EXPIRED; their substance was re-voted and decided by the Wave 1
+ * combined referendum (Questions 1-3, all EXECUTED). They must not appear as
+ * separate failed proposals on the public site.
+ *
+ * Display-level exclusion only: rows stay in the database, deep links via
+ * getProposalById keep working, and repo history preserves everything.
+ */
+export const SUPERSEDED_PROPOSAL_IDS = [
+  "78e3f80475dce5426739434ac674b0c0", // EXPIRED: global default quorum (→ Wave 1 Q1)
+  "c302dfce08e1c80ef74142b56be000e1", // FAILED: pass threshold (→ Wave 1 Q2)
+  "52f113c0b7a0accf7eb43c66a3c744fc", // FAILED: per-type quorum schedule (→ Wave 1 Q3)
+] as const;
+
 export async function listProposals(
   options: ListProposalsOptions,
 ): Promise<{ proposals: Proposal[]; total: number }> {
@@ -203,6 +219,10 @@ export async function listProposals(
   if (options.status && NON_PUBLIC_STATUSES.includes(options.status)) {
     return { proposals: [], total: 0 };
   }
+
+  // Superseded test proposals are never public (t_75420659).
+  where.push(`id NOT IN (${SUPERSEDED_PROPOSAL_IDS.map(() => "?").join(", ")})`);
+  args.push(...SUPERSEDED_PROPOSAL_IDS);
 
   if (options.status) {
     where.push("status = ?");

@@ -83,7 +83,11 @@ const nextConfig: NextConfig = {
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self'",
-              "upgrade-insecure-requests",
+              // upgrade-insecure-requests is production-only: on an http LAN
+              // preview (e.g. http://10.0.0.178:3101) it makes the browser
+              // upgrade every asset URL to https, which fails on the
+              // non-TLS dev server and leaves the page unstyled.
+              ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : []),
               "report-uri /api/v1/csp-report",
             ].join("; ")
           },

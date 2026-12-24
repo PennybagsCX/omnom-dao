@@ -13,6 +13,14 @@ import {
 } from "@/lib/proposal-service";
 import { ProposalStatus } from "@/types";
 
+// t_75420659 superseded test proposals — pinned literals (exclusion args precede filters).
+const SUPERSEDED_IDS = [
+  "78e3f80475dce5426739434ac674b0c0",
+  "c302dfce08e1c80ef74142b56be000e1",
+  "52f113c0b7a0accf7eb43c66a3c744fc",
+];
+
+
 const proposalRow = {
   id: "p-1",
   title: "Treasury grant",
@@ -154,12 +162,12 @@ describe("proposal-service", () => {
       expect(count.sql).toContain("COUNT(*)");
       expect(count.sql).toContain("status = ?");
       expect(count.sql).toContain("type = ?");
-      expect(count.args).toEqual(["ACTIVE", "TREASURY"]);
+      expect(count.args).toEqual([...SUPERSEDED_IDS, "ACTIVE", "TREASURY"]);
 
       const list = executeMock.mock.calls[1]![0] as { sql: string; args: string[] };
       expect(list.sql).toContain("ORDER BY votes_for ASC");
       expect(list.sql).toContain("LIMIT ? OFFSET ?");
-      expect(list.args).toEqual(["ACTIVE", "TREASURY", 10, 20]);
+      expect(list.args).toEqual([...SUPERSEDED_IDS, "ACTIVE", "TREASURY", 10, 20]);
     });
 
     it("defaults to created_at DESC with no filters, excluding non-public statuses", async () => {
@@ -173,7 +181,7 @@ describe("proposal-service", () => {
       expect(list.sql).toContain("ORDER BY created_at DESC");
       // Unfiltered lists never serve drafts (pending-review stays public).
       expect(list.sql).toContain("status NOT IN");
-      expect(list.args).toEqual(["DRAFT", 5, 0]);
+      expect(list.args).toEqual([...SUPERSEDED_IDS, "DRAFT", 5, 0]);
     });
 
     it("supports votingEndsAt sort and status-only filtering", async () => {
@@ -192,7 +200,7 @@ describe("proposal-service", () => {
       expect(page.proposals.map((p) => p.id)).toEqual(["p-1", "p-2"]);
       const list = executeMock.mock.calls[1]![0] as { sql: string; args: (string | number)[] };
       expect(list.sql).toContain("ORDER BY voting_ends_at DESC");
-      expect(list.args).toEqual(["ACTIVE", 50, 0]);
+      expect(list.args).toEqual([...SUPERSEDED_IDS, "ACTIVE", 50, 0]);
     });
 
     it("falls back to created_at for an unknown sort key", async () => {
