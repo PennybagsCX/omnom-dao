@@ -304,6 +304,7 @@ const P = {
   pendingTechnical: "prop-pending-walletconnect-sdk",
   draftGeneral: "prop-draft-ama-format",
   expiredTechnical: "prop-expired-snapshot-cadence",
+  activeChainBallotV4: "prop-active-chain-ballot-v4",
   pendingTest1: "prop-test-pending-1",
   pendingTest2: "prop-test-pending-2",
   pendingTest3: "prop-test-pending-3",
@@ -315,6 +316,59 @@ const P = {
 // ─────────────────────────────────────────────────────────────
 
 /** A reference "now" used to compute relative voting windows. */
+/**
+ * Ballot v4 option roster for the mock CHAIN_SELECTION election (local review
+ * only). Mirrors BALLOT_V4_OPTIONS in src/lib/chain-ballot.ts — kept as a
+ * literal here so mock-data stays dependency-free (it is imported by tests).
+ * Exact labels + blurbs from 3-Projects/OMNOM-chain-vote-copy-2026-12-24.md.
+ */
+const BALLOT_V4_OPTIONS_FOR_MOCK = [
+  {
+    value: "dogeos",
+    order: 1,
+    label: "DogeOS, not live yet: vote to wait for DogeOS mainnet",
+    live: false,
+    chainId: 1122005,
+    blurb:
+      "NOT LIVE TODAY. DogeOS mainnet has not launched. Only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC, no explorer and no published launch date.\n\nChoosing this means the relaunch waits for DogeOS mainnet, then deploys there. When it launches it is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\nRisk to know: the wait is open-ended, nothing is deployed until then, and the testnet could change before mainnet.",
+  },
+  {
+    value: "ethereum",
+    order: 2,
+    label: "Ethereum mainnet",
+    live: true,
+    chainId: 1,
+    blurb:
+      "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\nRisk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
+  },
+  {
+    value: "robinhood",
+    order: 3,
+    label: "Robinhood Chain",
+    live: true,
+    chainId: 4663,
+    blurb:
+      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\nRisk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
+  },
+  {
+    value: "base",
+    order: 4,
+    label: "Base",
+    live: true,
+    chainId: 8453,
+    blurb:
+      "Live now (chain ID 8453). Deepest retail memecoin flow of the live options, EVM 1:1, cheap: about $0.001 per claim. Aerodrome, Uniswap and bridges are all there.\n\nRisk to know: crowded, and no DOGE tie. Lookalike $OMNOM pools already exist on Base and are not ours.",
+  },
+  {
+    value: "no-relaunch",
+    order: 5,
+    label: "No relaunch",
+    live: true,
+    blurb:
+      "The token stays frozen. No claim, no new token, no pool. This is the status quo.\n\nChoose it if you would rather nothing new launches.",
+  },
+];
+
 function relativeNow(offsetMs: number): string {
   return new Date(Date.now() + offsetMs).toISOString();
 }
@@ -729,9 +783,67 @@ function buildSeed(): MockStore {
         rejectedAt: relativeNow(-24 * 60 * 60 * 1000),
       }),
     },
+
+    {
+      // ── Ballot v4: the $OMNOM relaunch chain election (2026-12-24) ──
+      // Multi-option CHAIN_SELECTION: five options in operator-ruled order
+      // (DogeOS #1 wait-for-mainnet → Ethereum #2 → Robinhood #3 → Base #4 →
+      // No relaunch #5). Labels + blurbs are the DAO copy doc's exact strings
+      // (3-Projects/OMNOM-chain-vote-copy-2026-12-24.md §1/§2). Seeded in the
+      // mock layer ONLY for local review of the ballot UI — never in prod.
+      id: P.activeChainBallotV4,
+      title: "Which chain should $OMNOM relaunch on?",
+      description: `## The question
+
+**Which chain should $OMNOM relaunch on?** — one question, five options, one ballot per ever-held wallet.
+
+## Not on this ballot (later topics, voted separately)
+
+- the claim balance (peak vs latest)
+- the LP seed (1000 DOGE + 5% supply, 70/5/5/15/5 split, lock/vest)
+- the pinned snapshot block (59,922,100): it is a stated fact, not something to vote on
+
+## Instrument
+
+\`CHAIN_SELECTION\`, 14-day window, quorum 5%, quadratic power from the pinned ever-held snapshot (25,504 wallets, floor(sqrt(balance))). Every ever-held wallet maps 1:1 on every candidate chain.
+
+## Fake-token warning
+
+Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after the vote. Never share a seed phrase.`,
+      type: "CHAIN_SELECTION",
+      status: "ACTIVE",
+      author_address: MOCK_HOLDERS.whale1.address,
+      created_at: relativeNow(-2 * 60 * 60 * 1000),
+      updated_at: null,
+      voting_starts_at: relativeNow(-1 * 60 * 60 * 1000),
+      voting_ends_at: relativeNow(13 * 24 * 60 * 60 * 1000),
+      quorum_required: 5.0,
+      quorum_achieved: null,
+      votes_for: 0,
+      votes_against: 0,
+      votes_abstain: 0,
+      metadata: JSON.stringify({
+        type: "CHAIN_SELECTION",
+        links: [],
+        tags: ["chain-vote", "relaunch", "ballot-v4"],
+        options: BALLOT_V4_OPTIONS_FOR_MOCK,
+      }),
+    },
   ];
 
   const votes: MockVoteRow[] = [
+    // ── Ballot v4 chain election — seeded ballots (local review) ──
+    // A spread across the five options so the tally renders a real shape:
+    // 3 wallets on DogeOS, 2 Ethereum, 1 Robinhood, 1 Base, 1 No relaunch.
+    { id: "vote-bv4-dogeos-whale1", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.whale1.address, choice: "dogeos", voting_power: MOCK_HOLDERS.whale1.votingPower, created_at: relativeNow(-50 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-dogeos-dolphin1", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.dolphin1.address, choice: "dogeos", voting_power: MOCK_HOLDERS.dolphin1.votingPower, created_at: relativeNow(-40 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-dogeos-fish1", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.fish1.address, choice: "dogeos", voting_power: MOCK_HOLDERS.fish1.votingPower, created_at: relativeNow(-30 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-ethereum-whale2", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.whale2.address, choice: "ethereum", voting_power: MOCK_HOLDERS.whale2.votingPower, created_at: relativeNow(-25 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-ethereum-dolphin2", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.dolphin2.address, choice: "ethereum", voting_power: MOCK_HOLDERS.dolphin2.votingPower, created_at: relativeNow(-20 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-robinhood-fish2", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.fish2.address, choice: "robinhood", voting_power: MOCK_HOLDERS.fish2.votingPower, created_at: relativeNow(-15 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-base-fish3", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.fish3.address, choice: "base", voting_power: MOCK_HOLDERS.fish3.votingPower, created_at: relativeNow(-10 * 60 * 1000), tx_hash: null },
+    { id: "vote-bv4-norelaunch-dev", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.devWallet.address, choice: "no-relaunch", voting_power: MOCK_HOLDERS.devWallet.votingPower, created_at: relativeNow(-5 * 60 * 1000), tx_hash: null },
+
     // Proposal 1 — active chain selection
     { id: "vote-1a", proposal_id: P.activeChain, voter_address: MOCK_HOLDERS.whale1.address, choice: "FOR", voting_power: MOCK_HOLDERS.whale1.votingPower, created_at: "2026-06-20T13:01:00.000Z", tx_hash: null },
     { id: "vote-1b", proposal_id: P.activeChain, voter_address: MOCK_HOLDERS.dolphin1.address, choice: "FOR", voting_power: MOCK_HOLDERS.dolphin1.votingPower, created_at: "2026-06-20T14:20:00.000Z", tx_hash: null },

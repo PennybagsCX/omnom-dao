@@ -8,7 +8,6 @@ import { lookupHolder } from "@/lib/snapshot";
 import { quadraticPower, totalQuadraticPower } from "@/lib/voting-power";
 import { checkRateLimit, userActionBucket } from "@/lib/rate-limit";
 import { finalizeProposal } from "@/lib/proposal-finalize";
-import { castVoteSchema } from "@/lib/validators";
 import { getOutgoingDelegation, effectiveStatus } from "@/lib/delegation";
 import {
   ErrorCode,
@@ -17,6 +16,8 @@ import {
   type Delegation,
   type Vote,
 } from "@/types";
+import { parseChoiceForProposal } from "@/lib/vote-choice";
+import type { ChainOption } from "@/lib/chain-ballot";
 
 // P1-1: Per-user vote-cast rate limit (defense-in-depth against API abuse).
 // Allows up to 10 vote attempts per 5 minutes per user.
@@ -112,6 +113,39 @@ function recalcCounts(rows: { choice: unknown; total: unknown }[]) {
 }
 
 /**
+ * Chain-ballot (multi-option) tally writer.
+ *
+ * The proposals row keeps its three denormalized columns; for a multi-option
+ * ballot there is no FOR/AGAINST/ABSTAIN split, so every ballot's power is
+ * summed into `votes_abstain`-style total (powerVoted) and the per-option
+ * breakdown lives on the votes rows (the detail route groups them live). We
+ * store the total participating power in votes_for so turnout math
+ * (votesFor + votesAgainst + votesAbstain) is unchanged everywhere, and
+ * quorum_achieved is the share of the pinned denominator.
+ */
+async function recomputeChainTally(
+  id: string,
+  options: ChainOption[],
+): Promise<{ votesFor: number; votesAgainst: number; votesAbstain: number; quorumAchieved: number }> {
+  const tally = await db.execute({
+    sql: "SELECT choice, SUM(voting_power) AS total FROM votes WHERE proposal_id = ? GROUP BY choice",
+    args: [id],
+  });
+  let power = 0;
+  const optionValues = new Set(options.map((o) => o.value));
+  for (const r of tally.rows) {
+    if (!optionValues.has(String(r.choice))) continue;
+    power += Number(r.total ?? 0);
+  }
+  const quorumAchieved = await computeQuorumAchieved(power, 0, 0);
+  await db.execute({
+    sql: "UPDATE proposals SET votes_for = ?, votes_against = 0, votes_abstain = 0, quorum_achieved = ? WHERE id = ?",
+    args: [power, quorumAchieved, id],
+  });
+  return { votesFor: power, votesAgainst: 0, votesAbstain: 0, quorumAchieved };
+}
+
+/**
  * Compute the quorum achievement percentage (C3.3): total voted power relative
  * to the total quadratic power of the snapshot. Reads power best-effort; falls
  * back to 0.
@@ -154,14 +188,7 @@ export async function POST(
   } catch {
     return apiError(ErrorCode.MISSING_FIELDS, "Invalid JSON body.", 400);
   }
-  const parsed = castVoteSchema.safeParse({
-    ...(body as Record<string, unknown>),
-    proposalId: id,
-  });
-  if (!parsed.success) {
-    return apiError(ErrorCode.INVALID_CHOICE, parsed.error.issues[0]?.message, 400);
-  }
-  const choice = parsed.data.choice;
+  const rawChoice = (body as Record<string, unknown> | null)?.choice;
 
   // P1-1: Per-user vote-cast rate limit (fail-closed in production).
   const voteRl = await checkRateLimit(
@@ -180,6 +207,15 @@ export async function POST(
 
   const ctx = await loadContext(id, voterAddress);
   if ("error" in ctx) return ctx.error;
+
+  // Validate the choice against THIS proposal's ballot: legacy ballots take
+  // FOR/AGAINST/ABSTAIN; a multi-option chain ballot (ballot v4) takes only
+  // one of its own option values.
+  const parsed = parseChoiceForProposal(ctx.proposal, rawChoice);
+  if (!parsed.ok) {
+    return apiError(ErrorCode.INVALID_CHOICE, parsed.message, 400);
+  }
+  const choice = parsed.data.choice;
 
   // CRITICAL: Recompute voting power from the immutable snapshot at cast time.
   // Do NOT use session.votingPower (stale from JWT) — must reflect current snapshot.
@@ -213,26 +249,34 @@ export async function POST(
   }
 
   // Recompute denormalized tallies + quorum achievement on the proposal (C3.3).
-  const tally = await db.execute({
-    sql: "SELECT choice, SUM(voting_power) AS total FROM votes WHERE proposal_id = ? GROUP BY choice",
-    args: [id],
-  });
-  const counts = recalcCounts(tally.rows as unknown as { choice: unknown; total: unknown }[]);
-  const quorumAchieved = await computeQuorumAchieved(
-    counts.votesFor,
-    counts.votesAgainst,
-    counts.votesAbstain,
-  );
-  await db.execute({
-    sql: "UPDATE proposals SET votes_for = ?, votes_against = ?, votes_abstain = ?, quorum_achieved = ? WHERE id = ?",
-    args: [counts.votesFor, counts.votesAgainst, counts.votesAbstain, quorumAchieved, id],
-  });
+  // A multi-option chain ballot has no FOR/AGAINST/ABSTAIN split: total
+  // participating power is denormalized and the per-option breakdown is read
+  // live from the votes rows.
+  let counts: { votesFor: number; votesAgainst: number; votesAbstain: number };
+  if (parsed.data.chainOptions) {
+    counts = await recomputeChainTally(id, parsed.data.chainOptions);
+  } else {
+    const tally = await db.execute({
+      sql: "SELECT choice, SUM(voting_power) AS total FROM votes WHERE proposal_id = ? GROUP BY choice",
+      args: [id],
+    });
+    counts = recalcCounts(tally.rows as unknown as { choice: unknown; total: unknown }[]);
+    const quorumAchieved = await computeQuorumAchieved(
+      counts.votesFor,
+      counts.votesAgainst,
+      counts.votesAbstain,
+    );
+    await db.execute({
+      sql: "UPDATE proposals SET votes_for = ?, votes_against = ?, votes_abstain = ?, quorum_achieved = ? WHERE id = ?",
+      args: [counts.votesFor, counts.votesAgainst, counts.votesAbstain, quorumAchieved, id],
+    });
+  }
 
   const vote: Vote = {
     id: voteId,
     proposalId: id,
     voterAddress,
-    choice,
+    choice: choice as VoteChoice,
     votingPower,
     createdAt: new Date().toISOString(),
     txHash: null,
@@ -270,17 +314,16 @@ export async function PUT(
   } catch {
     return apiError(ErrorCode.MISSING_FIELDS, "Invalid JSON body.", 400);
   }
-  const parsed = castVoteSchema.safeParse({
-    ...(body as Record<string, unknown>),
-    proposalId: id,
-  });
-  if (!parsed.success) {
-    return apiError(ErrorCode.INVALID_CHOICE, parsed.error.issues[0]?.message, 400);
-  }
-  const choice = parsed.data.choice;
+  const rawChoice = (body as Record<string, unknown> | null)?.choice;
 
   const ctx = await loadContext(id, voterAddress);
   if ("error" in ctx) return ctx.error;
+
+  const parsed = parseChoiceForProposal(ctx.proposal, rawChoice);
+  if (!parsed.ok) {
+    return apiError(ErrorCode.INVALID_CHOICE, parsed.message, 400);
+  }
+  const choice = parsed.data.choice;
 
   // H-01: Rate limit vote changes to prevent abuse
   const voteRl = await checkRateLimit(
@@ -319,26 +362,31 @@ export async function PUT(
     args: [choice, votingPower, voteId],
   });
 
-  const tally = await db.execute({
-    sql: "SELECT choice, SUM(voting_power) AS total FROM votes WHERE proposal_id = ? GROUP BY choice",
-    args: [id],
-  });
-  const counts = recalcCounts(tally.rows as unknown as { choice: unknown; total: unknown }[]);
-  const quorumAchieved = await computeQuorumAchieved(
-    counts.votesFor,
-    counts.votesAgainst,
-    counts.votesAbstain,
-  );
-  await db.execute({
-    sql: "UPDATE proposals SET votes_for = ?, votes_against = ?, votes_abstain = ?, quorum_achieved = ? WHERE id = ?",
-    args: [counts.votesFor, counts.votesAgainst, counts.votesAbstain, quorumAchieved, id],
-  });
+  let counts: { votesFor: number; votesAgainst: number; votesAbstain: number };
+  if (parsed.data.chainOptions) {
+    counts = await recomputeChainTally(id, parsed.data.chainOptions);
+  } else {
+    const tally = await db.execute({
+      sql: "SELECT choice, SUM(voting_power) AS total FROM votes WHERE proposal_id = ? GROUP BY choice",
+      args: [id],
+    });
+    counts = recalcCounts(tally.rows as unknown as { choice: unknown; total: unknown }[]);
+    const quorumAchieved = await computeQuorumAchieved(
+      counts.votesFor,
+      counts.votesAgainst,
+      counts.votesAbstain,
+    );
+    await db.execute({
+      sql: "UPDATE proposals SET votes_for = ?, votes_against = ?, votes_abstain = ?, quorum_achieved = ? WHERE id = ?",
+      args: [counts.votesFor, counts.votesAgainst, counts.votesAbstain, quorumAchieved, id],
+    });
+  }
 
   const vote: Vote = {
     id: voteId,
     proposalId: id,
     voterAddress,
-    choice,
+    choice: choice as VoteChoice,
     votingPower,
     createdAt: existing.rows[0]!.created_at as string,
     txHash: null,

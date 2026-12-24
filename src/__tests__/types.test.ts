@@ -54,7 +54,7 @@ describe("ProposalMetadata discriminated union", () => {
   function narrow(m: ProposalMetadata): string {
     switch (m.type) {
       case "CHAIN_SELECTION":
-        return `chain:${m.candidateChains.length}`;
+        return `chain:${(m.candidateChains ?? []).length}`;
       case "TOKENOMICS_CHANGE":
         return `tokenomics:${m.changeType}`;
       case "TREASURY":

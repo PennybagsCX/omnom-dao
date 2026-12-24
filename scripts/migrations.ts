@@ -104,7 +104,14 @@ export const MIGRATION_STATEMENTS: Array<{ sql: string }> = [
       id              TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
       proposal_id     TEXT NOT NULL,
       voter_address   TEXT NOT NULL,
-      choice          TEXT NOT NULL CHECK (choice IN ('FOR', 'AGAINST', 'ABSTAIN')),
+      choice          TEXT NOT NULL CHECK (
+                        choice IN ('FOR', 'AGAINST', 'ABSTAIN')
+                        OR (
+                          length(choice) BETWEEN 1 AND 48
+                          AND choice GLOB '[a-z0-9]*'
+                          AND choice NOT GLOB '*[^a-z0-9-]*'
+                        )
+                      ),
       voting_power    REAL NOT NULL DEFAULT 0,
       created_at      TEXT NOT NULL DEFAULT (datetime('now')),
       tx_hash         TEXT,

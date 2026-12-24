@@ -229,10 +229,25 @@ export interface BaseMeta {
 
 export interface ChainSelectionMeta extends Omit<BaseMeta, "type"> {
   type: "CHAIN_SELECTION";
-  candidateChains: Array<{
+  candidateChains?: Array<{
     chainId: number;
     chainName: string;
     rationale: string;
+  }>;
+  /**
+   * Multi-option ballot roster (ballot v4, 2026-12-24): the ordered options a
+   * voter picks one of. Present → this CHAIN_SELECTION proposal is a
+   * multi-option election, not a FOR/AGAINST/ABSTAIN ballot. The labels and
+   * blurbs are the DAO copy doc's exact strings; `value` is the stable choice
+   * stored in votes.choice. See src/lib/chain-ballot.ts.
+   */
+  options?: Array<{
+    value: string;
+    order: number;
+    label: string;
+    live: boolean;
+    blurb: string;
+    chainId?: number;
   }>;
 }
 

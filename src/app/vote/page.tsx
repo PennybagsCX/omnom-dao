@@ -27,6 +27,9 @@ import {
   ProposalVoteResults,
 } from "@/components/proposals/proposal-vote-actions";
 import { YourBallotsCast } from "@/components/vote/your-ballots-cast";
+import { ChainBallotCards, ChainBallotResults } from "@/components/proposals/chain-ballot";
+import { getChainOptions, tallyChainBallot, type ChainBallotResult } from "@/lib/chain-ballot";
+import { db } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CountdownTimer } from "@/components/shared/countdown-timer";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -86,6 +89,9 @@ export default async function VotePage() {
   // single-proposal layout is untouched fallback for non-referendum votes.
   const { referendum, others, total } = await loadReferendum();
   const current = others[0] ?? null;
+  // Multi-option chain ballot (ballot v4): the live proposal renders the
+  // 5-option card UI instead of FOR/AGAINST/ABSTAIN.
+  const chainBallot = current !== null && getChainOptions(current) !== null;
 
   // Past votes = proposals that actually went to a vote; admin-rejected rows
   // (FAILED without a voting window) stay on /results and /proposals.
@@ -182,6 +188,30 @@ export default async function VotePage() {
     ? await tallyProposalByHolderClass(current.id)
     : [];
 
+  // Multi-option chain ballot (ballot v4): compute the per-option tally here
+  // so the first paint (and SSR HTML) carries real numbers. The client
+  // component re-reads the same shape from the detail query when it lands.
+  let chainResult: ChainBallotResult | null = null;
+  if (current) {
+    const opts = getChainOptions(current);
+    if (opts) {
+      const rows = await db.execute({
+        sql: "SELECT choice, SUM(voting_power) AS total, COUNT(*) AS voters FROM votes WHERE proposal_id = ? GROUP BY choice",
+        args: [current.id],
+      });
+      chainResult = tallyChainBallot(
+        opts,
+        rows.rows.map((r) => ({
+          choice: String(r.choice),
+          total: Number(r.total ?? 0),
+          voters: Number(r.voters ?? 0),
+        })),
+        denominatorFor(current),
+        current.quorumRequired,
+      );
+    }
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       {referendum ? (
@@ -227,15 +257,20 @@ export default async function VotePage() {
           <div className="mt-6 grid gap-3 rounded-xl border border-border bg-bg-elevated/40 p-4 text-center sm:grid-cols-3">
             <div>
               <div className="font-mono text-lg font-bold text-gold">
-                {(current.votesFor + current.votesAgainst + current.votesAbstain).toLocaleString()}
+                {(chainResult
+                  ? chainResult.totalPower
+                  : current.votesFor + current.votesAgainst + current.votesAbstain
+                ).toLocaleString()}
               </div>
               <div className="text-xs text-text-dim">Voting power voted</div>
             </div>
             <div>
               <div className="font-mono text-lg font-bold text-gold">
-                {denominatorFor(current) > 0
-                  ? (((current.votesFor + current.votesAgainst + current.votesAbstain) / denominatorFor(current)) * 100).toFixed(1)
-                  : "0.0"}
+                {chainResult
+                  ? chainResult.turnoutPercent.toFixed(1)
+                  : denominatorFor(current) > 0
+                    ? (((current.votesFor + current.votesAgainst + current.votesAbstain) / denominatorFor(current)) * 100).toFixed(1)
+                    : "0.0"}
                 %
               </div>
               <div className="text-xs text-text-dim">Turnout</div>
@@ -305,19 +340,28 @@ export default async function VotePage() {
                 Cast your ballot
               </h2>
               <p className="text-sm text-muted-foreground">
-                FOR / AGAINST / ABSTAIN — one ballot per snapshot wallet,
-                changeable until close. Abstentions count toward turnout.
+                {chainBallot
+                  ? "Pick one option — one ballot per ever-held snapshot wallet, weighted by √(balance), changeable until close."
+                  : "FOR / AGAINST / ABSTAIN — one ballot per snapshot wallet, changeable until close. Abstentions count toward turnout."}
               </p>
             </div>
-            <ProposalBallotCards
-              proposalId={current.id}
-              isActive
-              closedLabel="Voting closed — outcome pending"
-              votingStartsAt={current.votingStartsAt}
-              votesFor={current.votesFor}
-              votesAgainst={current.votesAgainst}
-              votesAbstain={current.votesAbstain}
-            />
+            {chainBallot ? (
+              <ChainBallotCards
+                proposalId={current.id}
+                proposal={current}
+                chainResult={chainResult}
+              />
+            ) : (
+              <ProposalBallotCards
+                proposalId={current.id}
+                isActive
+                closedLabel="Voting closed — outcome pending"
+                votingStartsAt={current.votingStartsAt}
+                votesFor={current.votesFor}
+                votesAgainst={current.votesAgainst}
+                votesAbstain={current.votesAbstain}
+              />
+            )}
             {/* Admin-only: pause / resume / stop the live vote. */}
             <ProposalVoteAdminControls proposalId={current.id} className="mt-4" />
             {total > 1 && (
@@ -346,14 +390,23 @@ export default async function VotePage() {
             </div>
             {/* Full content width (owner mark m1) — same as the FGE page's
                 results section. */}
-            <ProposalVoteResults
-              proposalId={current.id}
-              votesFor={current.votesFor}
-              votesAgainst={current.votesAgainst}
-              votesAbstain={current.votesAbstain}
-              quorumRequired={current.quorumRequired}
-              totalPower={totalPower}
-            />
+            {chainBallot ? (
+              <ChainBallotResults
+                proposalId={current.id}
+                proposal={current}
+                chainResult={chainResult}
+                totalPower={denominatorFor(current)}
+              />
+            ) : (
+              <ProposalVoteResults
+                proposalId={current.id}
+                votesFor={current.votesFor}
+                votesAgainst={current.votesAgainst}
+                votesAbstain={current.votesAbstain}
+                quorumRequired={current.quorumRequired}
+                totalPower={totalPower}
+              />
+            )}
           </section>
 
           {/* Who has voted — FGE's holder-class turnout breakdown, adapted

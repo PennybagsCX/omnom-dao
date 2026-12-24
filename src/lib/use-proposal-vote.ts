@@ -11,12 +11,16 @@ import {
 } from "@/lib/api";
 import type { VoteChoice } from "@/types";
 
+/** A ballot choice: FOR/AGAINST/ABSTAIN on a legacy ballot, or a chain option
+ * value ("dogeos", "ethereum", …) on a multi-option CHAIN_SELECTION ballot. */
+export type BallotChoice = VoteChoice | string;
+
 export interface UseProposalVoteResult {
   isAuthenticated: boolean;
   votingPower?: number;
-  myVote: VoteChoice | null;
-  onVote: (choice: VoteChoice) => Promise<void>;
-  onChangeVote: (choice: VoteChoice) => Promise<void>;
+  myVote: BallotChoice | null;
+  onVote: (choice: BallotChoice) => Promise<void>;
+  onChangeVote: (choice: BallotChoice) => Promise<void>;
   isVoting: boolean;
   isChangingVote: boolean;
   detail?: ProposalDetailData;
@@ -49,7 +53,7 @@ export function useProposalVote(proposalId: string): UseProposalVoteResult {
   // Track the user's vote. The detail payload now includes the current user's
   // ballot (C2.1) so returning voters see their choice on load; we also update
   // it optimistically after a successful cast.
-  const [myVote, setMyVote] = useState<VoteChoice | null>(
+  const [myVote, setMyVote] = useState<BallotChoice | null>(
     () => detail?.myVote?.choice ?? null,
   );
   const [prevServerChoice, setPrevServerChoice] = useState(detail?.myVote?.choice);
@@ -64,7 +68,7 @@ export function useProposalVote(proposalId: string): UseProposalVoteResult {
   }
 
   const onVote = useCallback(
-    async (choice: VoteChoice) => {
+    async (choice: BallotChoice) => {
       try {
         await castVote.mutateAsync(choice);
         setMyVote(choice);
@@ -76,7 +80,7 @@ export function useProposalVote(proposalId: string): UseProposalVoteResult {
   );
 
   const onChangeVote = useCallback(
-    async (choice: VoteChoice) => {
+    async (choice: BallotChoice) => {
       try {
         await changeVote.mutateAsync(choice);
         setMyVote(choice);

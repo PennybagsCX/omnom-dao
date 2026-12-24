@@ -47,6 +47,7 @@ function detailWith(
     } as unknown as ProposalDetailData["proposal"],
     votes: { totalFor: tallies.for, totalAgainst: tallies.against, totalAbstain: tallies.abstain },
     voterCount: 0,
+    chainResult: null,
     comments: [],
     myVote: null,
     classTallies: [],

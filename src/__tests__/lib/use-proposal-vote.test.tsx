@@ -51,6 +51,7 @@ const DETAIL_VOTED_FOR: ProposalDetailData = {
   voterCount: 1,
   classTallies: [],
   totalPower: 581973790,
+  chainResult: null,
   comments: [],
   myVote: { choice: VoteChoice.FOR, votingPower: 10, votedAt: "2026-09-22T00:00:00Z" },
 };

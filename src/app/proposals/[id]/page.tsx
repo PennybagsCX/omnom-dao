@@ -40,6 +40,8 @@ import { AdminRejectionBanner } from "@/components/proposals/admin-rejection-ban
 import { AdoptConsensusControl } from "@/components/proposals/adopt-consensus-control";
 import { ConsensusFallbackBanner } from "@/components/proposals/consensus-fallback-banner";
 import { ProposalBallotCards, ProposalVoteResults } from "@/components/proposals/proposal-vote-actions";
+import { ChainBallotCards, ChainBallotResults } from "@/components/proposals/chain-ballot";
+import { isChainBallot } from "@/lib/chain-ballot";
 import { ProposalClassRow } from "@/components/shared/class-breakdown";
 import { DeleteProposalDialog } from "@/components/proposals/delete-proposal-dialog";
 import {
@@ -124,6 +126,9 @@ export default function ProposalDetailPage() {
 
   const { proposal, votes, voterCount, comments } = data;
   const isActive = proposal.status === ProposalStatus.ACTIVE;
+  // Multi-option chain ballot (ballot v4): renders the 5-option card UI
+  // instead of FOR/AGAINST/ABSTAIN.
+  const chainBallot = isChainBallot(proposal);
   const isClosed = [
     ProposalStatus.PASSED,
     ProposalStatus.FAILED,
@@ -305,14 +310,22 @@ export default function ProposalDetailPage() {
                     <CountdownTimer endsAt={proposal.votingEndsAt} />
                   </div>
                 )}
-                <ProposalBallotCards
-                  proposalId={proposalId}
-                  isActive={isActive}
-                  votingStartsAt={proposal.votingStartsAt}
-                  votesFor={proposal.votesFor}
-                  votesAgainst={proposal.votesAgainst}
-                  votesAbstain={proposal.votesAbstain}
-                />
+                {chainBallot ? (
+                  <ChainBallotCards
+                    proposalId={proposalId}
+                    proposal={proposal}
+                    chainResult={data.chainResult}
+                  />
+                ) : (
+                  <ProposalBallotCards
+                    proposalId={proposalId}
+                    isActive={isActive}
+                    votingStartsAt={proposal.votingStartsAt}
+                    votesFor={proposal.votesFor}
+                    votesAgainst={proposal.votesAgainst}
+                    votesAbstain={proposal.votesAbstain}
+                  />
+                )}
               </CardContent>
             </Card>
           )}
@@ -361,14 +374,23 @@ export default function ProposalDetailPage() {
                   /vote page, so past votes read identically. */}
               {hasVotingWindow && (
                 <div className="mt-4 border-t border-border pt-4">
-                  <ProposalVoteResults
-                    proposalId={proposalId}
-                    votesFor={votes.totalFor}
-                    votesAgainst={votes.totalAgainst}
-                    votesAbstain={votes.totalAbstain}
-                    quorumRequired={proposal.quorumRequired}
-                    totalPower={data.totalPower}
-                  />
+                  {chainBallot ? (
+                    <ChainBallotResults
+                      proposalId={proposalId}
+                      proposal={proposal}
+                      chainResult={data.chainResult}
+                      totalPower={data.totalPower}
+                    />
+                  ) : (
+                    <ProposalVoteResults
+                      proposalId={proposalId}
+                      votesFor={votes.totalFor}
+                      votesAgainst={votes.totalAgainst}
+                      votesAbstain={votes.totalAbstain}
+                      quorumRequired={proposal.quorumRequired}
+                      totalPower={data.totalPower}
+                    />
+                  )}
                 </div>
               )}
 

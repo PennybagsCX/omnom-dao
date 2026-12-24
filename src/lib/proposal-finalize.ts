@@ -3,7 +3,14 @@ import { getProposalById } from "@/lib/proposal-service";
 import { totalQuadraticPower } from "@/lib/voting-power";
 import { notifyVoteResult } from "@/lib/notifications";
 import {
+  getChainOptions,
+  tallyChainBallot,
+  type ChainBallotResult,
+  type ChainOption,
+} from "@/lib/chain-ballot";
+import {
   ProposalStatus,
+  type Proposal,
 } from "@/types";
 
 /**
@@ -46,6 +53,99 @@ export interface FinalizeResult {
   quorumAchieved: number;
   quorumRequired: number;
   passed: boolean;
+  /** Present for a multi-option chain ballot: the option tallies + winner. */
+  chainResult?: ChainBallotResult;
+}
+
+/**
+ * Finalize a multi-option CHAIN_SELECTION ballot (ballot v4, 2026-12-24).
+ *
+ * Quorum is the share of the pinned snapshot quadratic power that voted
+ * (exactly like a FOR/AGAINST ballot). The outcome is the option with the most
+ * quadratic power:
+ *   - quorum met + a winner  → PASSED (the winning option is the result)
+ *   - quorum met, no ballots → FAILED (nothing to adopt)
+ *   - quorum missed          → EXPIRED (the /adopt-consensus fallback flow,
+ *                              with its 24h cooling-off + unique-voter floor,
+ *                              decides whether the most-voted option stands)
+ *
+ * Stats written alongside: quorum_achieved (turnout %) and the denormalized
+ * total participating power in votes_for (votes_against/votes_abstain = 0).
+ * The per-option breakdown is NOT denormalized — it is read live from the
+ * votes rows by the detail route and the UI.
+ */
+async function finalizeChainBallot(
+  proposal: Proposal,
+  options: ChainOption[],
+): Promise<FinalizeResult | null> {
+  const proposalId = proposal.id;
+  const rowRes = await db.execute({
+    sql: "SELECT choice, SUM(voting_power) AS total, COUNT(*) AS voters FROM votes WHERE proposal_id = ? GROUP BY choice",
+    args: [proposalId],
+  });
+  const rows = rowRes.rows.map((r) => ({
+    choice: String(r.choice),
+    total: Number(r.total ?? 0),
+    voters: Number(r.voters ?? 0),
+  }));
+
+  // Quorum denominator: the value PINNED at vote open, live artifact fallback
+  // for unpinned legacy rows (same rule as a FOR/AGAINST ballot).
+  let totalPower = 0;
+  const pinnedTotalPower =
+    typeof proposal.totalQuadraticPower === "number" && proposal.totalQuadraticPower > 0
+      ? proposal.totalQuadraticPower
+      : null;
+  if (pinnedTotalPower !== null) {
+    totalPower = pinnedTotalPower;
+  } else {
+    try {
+      totalPower = await totalQuadraticPower();
+    } catch {
+      totalPower = 0;
+    }
+  }
+
+  const chainResult = tallyChainBallot(options, rows, totalPower, proposal.quorumRequired);
+  const quorumAchieved = chainResult.turnoutPercent;
+  const quorumMet = chainResult.quorumMet;
+
+  let newStatus: ProposalStatus;
+  let reason: string;
+  if (!quorumMet) {
+    newStatus = ProposalStatus.EXPIRED;
+    reason = chainResult.winner
+      ? `Quorum not met: ${quorumAchieved.toFixed(2)}% of ${proposal.quorumRequired}% required. Most-voted option: ${chainResult.winner.label} (${chainResult.fallback.winShare.toFixed(1)}%).`
+      : `Quorum not met: ${quorumAchieved.toFixed(2)}% of ${proposal.quorumRequired}% required. No ballots cast.`;
+  } else if (chainResult.winner) {
+    newStatus = ProposalStatus.PASSED;
+    reason = `Passed: ${chainResult.winner.label} won with ${chainResult.fallback.winShare.toFixed(1)}% of voting power (${chainResult.uniqueVoters} unique voters, ${quorumAchieved.toFixed(2)}% turnout).`;
+  } else {
+    newStatus = ProposalStatus.FAILED;
+    reason = "Quorum met but no ballots were cast — no option to adopt.";
+  }
+
+  await db.execute({
+    sql: "UPDATE proposals SET status = ?, quorum_achieved = ?, votes_for = ?, votes_against = 0, votes_abstain = 0, updated_at = datetime('now') WHERE id = ?",
+    args: [newStatus, quorumAchieved, chainResult.totalPower, proposalId],
+  });
+
+  const result: FinalizeResult = {
+    proposalId,
+    previousStatus: ProposalStatus.ACTIVE,
+    newStatus,
+    reason,
+    quorumAchieved,
+    quorumRequired: proposal.quorumRequired,
+    passed: newStatus === ProposalStatus.PASSED,
+    chainResult,
+  };
+
+  void notifyVoteResult(proposalId).catch((err) =>
+    console.error("[finalize] notifyVoteResult error:", err),
+  );
+
+  return result;
 }
 
 /**
@@ -70,6 +170,19 @@ export async function finalizeProposal(
   const endMs = Date.parse(proposal.votingEndsAt);
   if (Number.isNaN(endMs)) return null;
   if (Date.now() < endMs) return null; // still active
+
+  // ── Multi-option chain ballot (ballot v4, 2026-12-24) ────────────────
+  // A CHAIN_SELECTION proposal with an `options` roster is an election, not a
+  // FOR/AGAINST question: the winner is the option with the most quadratic
+  // power. Quorum is the same 5% headline share of the pinned denominator; the
+  // published consensus fallback (unique-voter floor 25) decides what stands
+  // when quorum is missed. Status: PASSED when quorum is met (a winner exists),
+  // EXPIRED when quorum is missed — the fallback adoption then runs through
+  // /adopt-consensus exactly like Wave 1, never auto-adopted by the finalizer.
+  const chainOptions = getChainOptions(proposal);
+  if (chainOptions) {
+    return finalizeChainBallot(proposal, chainOptions);
+  }
 
   // Compute tallies from the votes table.
   const tally = await db.execute({

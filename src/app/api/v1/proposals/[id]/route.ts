@@ -8,8 +8,13 @@ import { sanitizeContent } from "@/lib/sanitize";
 import { lookupHolderClasses } from "@/lib/snapshot";
 import { finalizeProposal } from "@/lib/proposal-finalize";
 import { tallyProposalByHolderClass } from "@/lib/proposal-service";
-import { totalQuadraticPower } from "@/lib/voting-power";
+import { totalQuadraticPower, pinnedOrLiveDenominator } from "@/lib/voting-power";
 import type { ProposalClassTally } from "@/lib/proposal-service";
+import {
+  getChainOptions,
+  tallyChainBallot,
+  type ChainBallotResult,
+} from "@/lib/chain-ballot";
 import { z } from "zod";
 import {
   emptyEmojiCounts,
@@ -54,6 +59,9 @@ interface ProposalDetailData {
   /** Total quadratic power (Σ√balance) — the quorum denominator the client
    * needs to render turnout percentages. */
   totalPower: number;
+  /** Multi-option chain ballot tallies + winner (ballot v4). Null for a
+   * FOR/AGAINST/ABSTAIN ballot. */
+  chainResult: ChainBallotResult | null;
 }
 
 /** GET /api/v1/proposals/[id] — public. */
@@ -82,16 +90,48 @@ export async function GET(
       sql: "SELECT choice, SUM(voting_power) AS total FROM votes WHERE proposal_id = ? GROUP BY choice",
       args: [id],
     });
+    // Per-option voters (one extra COUNT query; mock-db supports COUNT(*) GROUP BY).
+    const votersByChoice = new Map<string, number>();
     let totalFor = 0;
     let totalAgainst = 0;
     let totalAbstain = 0;
     let voterCount = 0;
     for (const row of voteRes.rows) {
       const total = Number(row.total ?? 0);
+      votersByChoice.set(String(row.choice), 0);
       voterCount += 1; // each choice group represents >=1 vote; refined below
       if (row.choice === VoteChoice.FOR) totalFor = total;
       else if (row.choice === VoteChoice.AGAINST) totalAgainst = total;
       else if (row.choice === VoteChoice.ABSTAIN) totalAbstain = total;
+    }
+
+    // Multi-option chain ballot (ballot v4): tally options from the votes rows.
+    const chainOptions = getChainOptions(proposal);
+    let chainResult: ChainBallotResult | null = null;
+    if (chainOptions) {
+      const perChoice = await db.execute({
+        sql: "SELECT choice, COUNT(*) AS voters FROM votes WHERE proposal_id = ? GROUP BY choice",
+        args: [id],
+      });
+      for (const row of perChoice.rows) {
+        votersByChoice.set(String(row.choice), Number(row.voters ?? 0));
+      }
+      let totalPowerForQuorum = 0;
+      try {
+        totalPowerForQuorum = pinnedOrLiveDenominator(proposal, await totalQuadraticPower());
+      } catch {
+        totalPowerForQuorum = 0;
+      }
+      chainResult = tallyChainBallot(
+        chainOptions,
+        voteRes.rows.map((r) => ({
+          choice: String(r.choice),
+          total: Number(r.total ?? 0),
+          voters: votersByChoice.get(String(r.choice)) ?? 0,
+        })),
+        totalPowerForQuorum,
+        proposal.quorumRequired,
+      );
     }
 
     const countRes = await db.execute({
@@ -295,6 +335,7 @@ export async function GET(
       myVote,
       classTallies,
       totalPower,
+      chainResult,
     };
     return apiSuccess<ProposalDetailData>(data);
   } catch (error) {

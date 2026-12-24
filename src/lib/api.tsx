@@ -116,7 +116,8 @@ export interface ProposalDetailData {
   voterCount: number;
   comments: ProposalComment[];
   myVote: {
-    choice: VoteChoice;
+    /** FOR/AGAINST/ABSTAIN on a legacy ballot; the option value on a chain ballot. */
+    choice: VoteChoice | string;
     votingPower: number;
     votedAt: string;
   } | null;
@@ -124,6 +125,8 @@ export interface ProposalDetailData {
   classTallies: ProposalClassTally[];
   /** Total quadratic power (Σ√balance) — quorum denominator for turnout %. */
   totalPower: number;
+  /** Multi-option chain ballot tallies + winner (ballot v4); null otherwise. */
+  chainResult: import("@/lib/chain-ballot").ChainBallotResult | null;
 }
 
 export interface CastVoteData {
@@ -131,7 +134,8 @@ export interface CastVoteData {
     id: string;
     proposalId: string;
     voterAddress: string;
-    choice: VoteChoice;
+    /** FOR/AGAINST/ABSTAIN, or the chain-option value on a chain ballot. */
+    choice: VoteChoice | string;
     votingPower: number;
     createdAt: string;
     txHash: string | null;
@@ -424,7 +428,7 @@ function dispatchBallotCastEvent(proposalId: string) {
 
 export function useCastVote(proposalId: string) {
   const qc = useQueryClient();
-  return useMutation<CastVoteData, ApiRequestError, VoteChoice>({
+  return useMutation<CastVoteData, ApiRequestError, VoteChoice | string>({
     mutationFn: (choice) =>
       fetchApi<CastVoteData>(`/api/v1/proposals/${proposalId}/votes`, {
         method: "POST",
@@ -447,7 +451,7 @@ export function useCastVote(proposalId: string) {
 /** PUT /api/v1/proposals/[id]/votes — change an existing vote. */
 export function useChangeVote(proposalId: string) {
   const qc = useQueryClient();
-  return useMutation<CastVoteData, ApiRequestError, VoteChoice>({
+  return useMutation<CastVoteData, ApiRequestError, VoteChoice | string>({
     mutationFn: (choice) =>
       fetchApi<CastVoteData>(`/api/v1/proposals/${proposalId}/votes`, {
         method: "PUT",
