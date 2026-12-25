@@ -30,6 +30,12 @@ export interface ChainOption {
   /** Exact option label printed on the ballot (Moxie copy §1, verbatim). */
   label: string;
   /**
+   * Short display-only label for tally rows / mobile (Moxie review
+   * 2026-12-24: the §4 X-thread short forms). Never used on the ballot card —
+   * the card keeps the full §1 label.
+   */
+  shortLabel: string;
+  /**
    * Whether the option is deployable today. DogeOS is NOT LIVE YET: a vote
    * for it means holding the relaunch until DogeOS mainnet launches.
    */
@@ -53,6 +59,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     value: "dogeos",
     order: 1,
     label: "DogeOS, not live yet: vote to wait for DogeOS mainnet",
+    shortLabel: "DogeOS, wait for mainnet",
     live: false,
     chainId: 1122005,
     blurb:
@@ -64,6 +71,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     value: "ethereum",
     order: 2,
     label: "Ethereum mainnet",
+    shortLabel: "Ethereum mainnet",
     live: true,
     chainId: 1,
     blurb:
@@ -74,6 +82,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     value: "robinhood",
     order: 3,
     label: "Robinhood Chain",
+    shortLabel: "Robinhood Chain",
     live: true,
     chainId: 4663,
     blurb:
@@ -84,6 +93,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     value: "base",
     order: 4,
     label: "Base",
+    shortLabel: "Base",
     live: true,
     chainId: 8453,
     blurb:
@@ -94,6 +104,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     value: "no-relaunch",
     order: 5,
     label: "No relaunch",
+    shortLabel: "No relaunch",
     live: true,
     blurb:
       "The token stays frozen. No claim, no new token, no pool. This is the status quo.\n\n" +
@@ -136,6 +147,10 @@ export function getChainOptions(proposal: Pick<Proposal, "type" | "metadata">): 
         value,
         order: typeof r.order === "number" ? r.order : index + 1,
         label,
+        shortLabel:
+          typeof r.shortLabel === "string" && r.shortLabel.trim()
+            ? r.shortLabel.trim()
+            : canonical?.shortLabel ?? label,
         live: typeof r.live === "boolean" ? r.live : canonical?.live ?? true,
         blurb: typeof r.blurb === "string" ? r.blurb : canonical?.blurb ?? "",
         chainId: typeof r.chainId === "number" ? r.chainId : canonical?.chainId,
@@ -159,6 +174,7 @@ export function getChainOptions(proposal: Pick<Proposal, "type" | "metadata">): 
         value,
         order: index + 1,
         label: chainName,
+        shortLabel: chainName,
         live: true,
         blurb: typeof r.rationale === "string" ? r.rationale : "",
         chainId: typeof r.chainId === "number" ? r.chainId : undefined,
@@ -195,7 +211,10 @@ export function isValidChoiceForProposal(
 export interface ChainOptionTally {
   value: ChainOptionValue;
   order: number;
+  /** Full ballot label (ballot card). */
   label: string;
+  /** Short display label for tally rows / mobile (Moxie review 2026-12-24). */
+  shortLabel: string;
   live: boolean;
   /** Quadratic voting power for this option. */
   power: number;
@@ -205,6 +224,8 @@ export interface ChainOptionTally {
   voters: number;
   /** True for the option with the most power (null when nothing was voted). */
   leading: boolean;
+  /** True when two or more options share the top power (show "Tied", not "Leading"). */
+  tied: boolean;
 }
 
 export interface ChainBallotResult {
@@ -246,6 +267,44 @@ export interface ChainBallotResult {
 export const CHAIN_ELECTION_UNIQUE_VOTER_FLOOR = 25;
 
 /**
+ * Winner-share guardrail for a chain election's consensus fallback.
+ *
+ * The ballot copy (Moxie, 2026-12-24) states "at least 60% of FOR + AGAINST".
+ * On a multi-option election there is no FOR/AGAINST split: the equivalent
+ * quantity is the winning option's share of ALL voting power cast, which is
+ * what the `/adopt-consensus` route must enforce for a CHAIN_SELECTION so the
+ * display line and the enforcement agree. Wave 1 (FOR/AGAINST) uses its own
+ * verified tally path and is NOT changed by this.
+ */
+export const CHAIN_ELECTION_WIN_SHARE_FLOOR = 0.6;
+
+/**
+ * Evaluate the ballot v4 consensus-fallback guardrails for a chain election.
+ * `winShare` is 0-1 (winner power / all power cast on the roster options).
+ * Returns the per-guardrail verdicts the route records in `fallbackGuardrails`.
+ */
+export function chainFallbackGuardrails(input: {
+  winShare: number;
+  uniqueVoters: number;
+}): {
+  meetsWinShare: boolean;
+  meetsUniqueVoters: boolean;
+  ok: boolean;
+  requiredWinShare: number;
+  requiredUniqueVoters: number;
+} {
+  const meetsWinShare = input.winShare >= CHAIN_ELECTION_WIN_SHARE_FLOOR;
+  const meetsUniqueVoters = input.uniqueVoters >= CHAIN_ELECTION_UNIQUE_VOTER_FLOOR;
+  return {
+    meetsWinShare,
+    meetsUniqueVoters,
+    ok: meetsWinShare && meetsUniqueVoters,
+    requiredWinShare: CHAIN_ELECTION_WIN_SHARE_FLOOR,
+    requiredUniqueVoters: CHAIN_ELECTION_UNIQUE_VOTER_FLOOR,
+  };
+}
+
+/**
  * Tally a chain ballot from raw per-choice rows.
  *
  * `rows` come from `SELECT choice, SUM(voting_power) AS total, COUNT(*) AS voters
@@ -272,18 +331,20 @@ export function tallyChainBallot(
     uniqueVoters += Number(r.voters ?? 0);
   }
 
-  const counted = options.map((o) => {
+  const counted: ChainOptionTally[] = options.map((o) => {
     const entry = byValue.get(o.value) ?? { power: 0, voters: 0 };
     return {
       value: o.value,
       order: o.order,
       label: o.label,
+      shortLabel: o.shortLabel,
       live: o.live,
       power: entry.power,
       share: totalVotedPower > 0 ? (entry.power / totalVotedPower) * 100 : 0,
       voters: entry.voters,
       leading: false,
-    } satisfies ChainOptionTally;
+      tied: false,
+    };
   });
   counted.sort((a, b) => a.order - b.order);
 
@@ -292,14 +353,31 @@ export function tallyChainBallot(
     if (row.power > 0 && (winner === null || row.power > winner.power)) winner = row;
   }
   if (winner) winner.leading = true;
+  // A tie at the top is NOT a lead: no "Leading" badge, show "Tied" instead
+  // (Moxie review 2026-12-24: "Leading" only on the winner; "Tied" on a tie).
+  const tied =
+    winner !== null && counted.filter((r) => r.power === winner.power).length > 1;
+  if (tied) {
+    for (const row of counted) {
+      if (row.power === winner!.power) row.tied = true;
+    }
+  }
+  // On a tie nobody leads — the badge is "Tied", and the winner is the
+  // earliest ballot option only for deterministic record-keeping.
+  if (tied && winner) winner.leading = false;
 
   const turnoutPercent = totalPower > 0 ? (totalVotedPower / totalPower) * 100 : 0;
   const quorumMet = quorumRequired > 0 ? turnoutPercent >= quorumRequired : turnoutPercent > 0;
 
   const winShare = winner && totalVotedPower > 0 ? (winner.power / totalVotedPower) * 100 : 0;
-  // "Decided" power excludes the No-relaunch catch-all only for the share of
-  // a real chain pick; the raw share of all votes is the published number.
-  const fallbackApplies = winner !== null && uniqueVoters >= CHAIN_ELECTION_UNIQUE_VOTER_FLOOR;
+  // Ballot v4 fallback guardrails (2026-12-21 D3): the winner must hold at
+  // least 60% of the power cast AND at least 25 unique wallets must have
+  // voted. Same function the /adopt-consensus route enforces.
+  const guard = chainFallbackGuardrails({
+    winShare: winShare / 100,
+    uniqueVoters,
+  });
+  const fallbackApplies = winner !== null && guard.ok;
 
   let verdictLine: string;
   if (!winner) {
@@ -334,12 +412,24 @@ export function tallyChainBallot(
  * (ballot v4 §5): Wave 1's ratified 5% headline quorum with the disclosed
  * consensus fallback. Rendered under the tally and in the results card.
  */
-export function quorumFallbackLine(result: Pick<ChainBallotResult, "quorumRequired" | "quorumMet" | "uniqueVoters">): string {
+export function quorumFallbackLine(
+  result: Pick<ChainBallotResult, "quorumRequired" | "quorumMet" | "uniqueVoters">,
+): string {
+  // Moxie's exact wording (copy review 2026-12-24, matches decision notes
+  // 2026-12-21 D3): the 60% winner-share guardrail and the 24h intent +
+  // cooling-off are part of the published rule and must be on the ballot.
+  // Do NOT reword, shorten, or add a "later ratification vote" clause.
   const head = `Quorum: ${result.quorumRequired}% of participating quadratic power.`;
   if (result.quorumMet) {
     return `${head} If quorum is met, the option with the most voting power wins.`;
   }
-  return `${head} Quorum has not been reached. Under the consensus-fallback rule published before the vote, the most-voted option stands as the community's working consensus when at least ${CHAIN_ELECTION_UNIQUE_VOTER_FLOOR} unique wallets have voted, and is re-confirmed in a later ratification vote.`;
+  return (
+    `${head} If quorum is not reached, the most-voted option is adopted as the community's ` +
+    `working consensus only if it has at least 60% of FOR + AGAINST and at least ` +
+    `${CHAIN_ELECTION_UNIQUE_VOTER_FLOOR} unique wallets voted. The adopting address declares ` +
+    `intent for 24 hours, then the outcome is recorded as consensus-fallback. This is ` +
+    `core-community ratification, not a mass mandate.`
+  );
 }
 
 /** Plain-language verdict for a finalized chain ballot (results rows). */

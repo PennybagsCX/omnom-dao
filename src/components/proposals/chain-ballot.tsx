@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,11 @@ function optionShare(row: ChainOptionTally, result: ChainBallotResult | null): n
 
 export function ChainBallotCards({ proposalId, proposal, chainResult: fallback, className }: ChainBallotProps) {
   const qc = useQueryClient();
+  // One confirmation step: the first click ("Vote") stages the choice on that
+  // card and the button becomes "Confirm vote"; the second click casts it.
+  // No second modal (Moxie review 2026-12-24: the button must read Vote /
+  // Confirm vote, not Select — this is a binding ballot, not a filter).
+  const [pendingChoice, setPendingChoice] = useState<string | null>(null);
   const { data: me } = useCurrentUser({ retry: false });
   const { data: detail } = useProposalDetail(proposalId);
   const castVote = useCastVote(proposalId);
@@ -84,22 +89,42 @@ export function ChainBallotCards({ proposalId, proposal, chainResult: fallback, 
       value: o.value,
       order: o.order,
       label: o.label,
+      shortLabel: o.shortLabel,
       live: o.live,
       power: 0,
       share: 0,
       voters: 0,
       leading: false,
+      tied: false,
     }));
 
-  const handleChoice = async (choice: ChainOption["value"]) => {
+  const castChoice = (choice: ChainOption["value"]) => {
     if (!canVote || choice === myChoice) return;
     // Teeny bit of feedback parity with the FOR/AGAINST flow: the mutation
     // hooks already toast on success/failure and invalidate the detail key.
     void (myChoice ? changeVote : castVote).mutateAsync(choice, {
       onSuccess: () => {
+        setPendingChoice(null);
         qc.invalidateQueries({ queryKey: queryKeys.proposalDetailPrefix(proposalId) });
       },
     });
+  };
+
+  // First click stages the option (button reads "Confirm vote"); the second
+  // click on the same card casts it.
+  const handleChoice = (choice: ChainOption["value"]) => {
+    if (!canVote || choice === myChoice) return;
+    if (pendingChoice !== choice) {
+      setPendingChoice(choice);
+      return;
+    }
+    castChoice(choice);
+  };
+
+  const buttonLabel = (optionValue: string, selected: boolean): string => {
+    if (selected) return "Vote submitted";
+    if (pendingChoice === optionValue) return "Confirm vote";
+    return "Vote";
   };
 
   if (options.length === 0) return null;
@@ -158,7 +183,7 @@ export function ChainBallotCards({ proposalId, proposal, chainResult: fallback, 
                   selected && "border-gold/40 bg-gold/5",
                   canVote && !selected && "hover:border-border/50",
                 )}
-                onClick={() => void handleChoice(option.value)}
+                onClick={() => handleChoice(option.value)}
               >
                 <CardContent className="p-5">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -215,10 +240,11 @@ export function ChainBallotCards({ proposalId, proposal, chainResult: fallback, 
                           )}
                           onClick={(e) => {
                             e.stopPropagation();
-                            void handleChoice(option.value);
+                            handleChoice(option.value);
                           }}
+                          disabled={selected || isMutating}
                         >
-                          {selected ? "Selected" : "Select"}
+                          {buttonLabel(option.value, selected)}
                         </Button>
                       )}
                     </div>
@@ -283,10 +309,17 @@ export function ChainBallotResults({
         <div key={row.value} className="space-y-2">
           <div className="flex items-center justify-between gap-3 text-sm">
             <span className={cn("font-medium", row.leading ? "text-gold" : "text-foreground")}>
-              {row.order}. {row.label}
-              {row.leading && (
+              {/* Short display label (Moxie review 2026-12-24: §4 X-thread
+                  forms) — the full §1 label stays on the ballot cards. */}
+              {row.order}. {row.shortLabel}
+              {row.leading && !row.tied && (
                 <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold">
                   Leading
+                </span>
+              )}
+              {row.tied && (
+                <span className="ml-2 rounded-full bg-bg-elevated px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Tied
                 </span>
               )}
             </span>
@@ -325,9 +358,12 @@ export function ChainBallotResults({
 
       {winner && (
         <p className="text-center text-sm" data-testid="chain-ballot-verdict">
-          <span className="font-semibold text-gold">{winner.label}</span>{" "}
+          <span className="font-semibold text-gold">{winner.shortLabel}</span>{" "}
           <span className="text-muted-foreground">
-            leads with {computed.fallback.winShare.toFixed(1)}% of voting power ·{" "}
+            {computed.options.some((o) => o.tied)
+              ? "tied at"
+              : "leads with"}{" "}
+            {computed.fallback.winShare.toFixed(1)}% of voting power ·{" "}
             {computed.uniqueVoters}/{computed.fallback.uniqueVoterFloor} unique voters
           </span>
         </p>

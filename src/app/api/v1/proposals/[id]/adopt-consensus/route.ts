@@ -8,7 +8,14 @@ import { requireAuth, UnauthorizedError } from "@/lib/auth";
 import { isAdminAddress } from "@/lib/constants";
 import { recordAuditEvent } from "@/lib/audit-log";
 import { sanitizeContent } from "@/lib/sanitize";
-import { ErrorCode, ProposalStatus, type Proposal } from "@/types";
+import { ErrorCode, ProposalStatus, ProposalType, type Proposal } from "@/types";
+import {
+  getChainOptions,
+  tallyChainBallot,
+  CHAIN_ELECTION_UNIQUE_VOTER_FLOOR,
+  CHAIN_ELECTION_WIN_SHARE_FLOOR,
+  type ChainOption,
+} from "@/lib/chain-ballot";
 
 /**
  * POST /api/v1/proposals/[id]/adopt-consensus
@@ -48,6 +55,40 @@ const MIN_WIN_SHARE = 0.6;
 const MIN_UNIQUE_VOTERS = 100;
 /** Cooling-off between the intent declaration and the adoption. */
 const INTENT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Ballot v4 chain-election fallback numbers (operator ruling 2026-12-24,
+ * decision notes 2026-12-21 D3): the winning option's share of the power cast
+ * and the count of unique wallets that voted on the roster options.
+ *
+ * These are the numbers printed on the ballot (`quorumFallbackLine` in
+ * src/lib/chain-ballot.ts), so the constants are shared: >= 60% of the power
+ * cast, >= 25 unique wallets. CHAIN_SELECTION only — a Wave 1 FOR/AGAINST
+ * proposal keeps the 2026-10-01 guardrails (60% of FOR+AGAINST, >= 100
+ * unique voters).
+ */
+async function chainElectionNumbers(
+  proposalId: string,
+  proposal: Proposal,
+): Promise<{ options: ChainOption[]; winShare: number; uniqueVoters: number; winnerLabel: string | null } | null> {
+  const options = getChainOptions(proposal);
+  if (!options) return null;
+  const rowRes = await db.execute({
+    sql: "SELECT choice, SUM(voting_power) AS total, COUNT(*) AS voters FROM votes WHERE proposal_id = ? GROUP BY choice",
+    args: [proposalId],
+  });
+  const rows = rowRes.rows.map((r) => ({
+    choice: String(r.choice),
+    total: Number(r.total ?? 0),
+    voters: Number(r.voters ?? 0),
+  }));
+  const onRoster = rows.filter((r) => options.some((o) => o.value === r.choice));
+  const totalCast = onRoster.reduce((n, r) => n + r.total, 0);
+  const uniqueVoters = onRoster.reduce((n, r) => n + r.voters, 0);
+  const tally = tallyChainBallot(options, rows, 0, proposal.quorumRequired);
+  const winShare = tally.winner && totalCast > 0 ? tally.winner.power / totalCast : 0;
+  return { options, winShare, uniqueVoters, winnerLabel: tally.winner?.label ?? null };
+}
 
 const adoptConsensusSchema = z.object({
   note: z.string().max(500).optional(),
@@ -141,14 +182,43 @@ export async function POST(
   // ── Mode 2: the adoption itself ─────────────────────────────────────
   const meta0 = proposal.metadata ?? {};
   const declaredAt = meta0.fallbackIntentDeclaredAt;
-  const forAgainst = proposal.votesFor + proposal.votesAgainst;
-  const winShare = forAgainst > 0 ? proposal.votesFor / forAgainst : 0;
-  const uniqueVoters = await countUniqueVoters(id);
-  const meetsShare = forAgainst > 0 && winShare >= MIN_WIN_SHARE;
-  const meetsFloor = uniqueVoters >= MIN_UNIQUE_VOTERS;
   const intentAgeOk =
     typeof declaredAt === "string" &&
     Date.now() - Date.parse(declaredAt) >= INTENT_COOLDOWN_MS;
+
+  // A CHAIN_SELECTION election (ballot v4) has no FOR/AGAINST split: the
+  // outcome is the most-voted option, and the published guardrails are
+  // >= 60% of the power cast + >= 25 unique wallets (the same constants the
+  // ballot copy prints). Wave 1 FOR/AGAINST proposals keep the 2026-10-01
+  // guardrails: >= 60% of FOR+AGAINST and >= 100 unique voters.
+  const isChainElection = proposal.type === ProposalType.CHAIN_SELECTION;
+  const chainNumbers = isChainElection
+    ? await chainElectionNumbers(id, proposal)
+    : null;
+
+  const forAgainst = proposal.votesFor + proposal.votesAgainst;
+  const winShare = isChainElection
+    ? chainNumbers?.winShare ?? 0
+    : forAgainst > 0
+      ? proposal.votesFor / forAgainst
+      : 0;
+  const uniqueVoters = isChainElection
+    ? chainNumbers?.uniqueVoters ?? 0
+    : await countUniqueVoters(id);
+  const meetsShare = isChainElection
+    ? chainNumbers?.winnerLabel !== null && winShare >= CHAIN_ELECTION_WIN_SHARE_FLOOR
+    : forAgainst > 0 && winShare >= MIN_WIN_SHARE;
+  const meetsFloor = isChainElection
+    ? uniqueVoters >= CHAIN_ELECTION_UNIQUE_VOTER_FLOOR
+    : uniqueVoters >= MIN_UNIQUE_VOTERS;
+
+  if (isChainElection && !chainNumbers) {
+    return apiError(
+      ErrorCode.VOTING_CLOSED,
+      "This CHAIN_SELECTION proposal has no option roster to adopt from.",
+      409,
+    );
+  }
 
   if (!force) {
     if (!intentAgeOk) {
@@ -163,13 +233,19 @@ export async function POST(
     if (!meetsShare || !meetsFloor) {
       return apiError(
         ErrorCode.VOTING_CLOSED,
-        `Guardrails not met: winning side holds ${(winShare * 100).toFixed(1)}% of FOR+AGAINST (needs ≥ ${MIN_WIN_SHARE * 100}%) and ${uniqueVoters} unique wallets voted (needs ≥ ${MIN_UNIQUE_VOTERS}). Use force with a note to override — it is recorded publicly.`,
+        isChainElection
+          ? `Guardrails not met: winning option holds ${(winShare * 100).toFixed(1)}% of voting power (needs >= ${CHAIN_ELECTION_WIN_SHARE_FLOOR * 100}%) and ${uniqueVoters} unique wallets voted (needs >= ${CHAIN_ELECTION_UNIQUE_VOTER_FLOOR}). Use force with a note to override — it is recorded publicly.`
+          : `Guardrails not met: winning side holds ${(winShare * 100).toFixed(1)}% of FOR+AGAINST (needs ≥ ${MIN_WIN_SHARE * 100}%) and ${uniqueVoters} unique wallets voted (needs ≥ ${MIN_UNIQUE_VOTERS}). Use force with a note to override — it is recorded publicly.`,
         409,
       );
     }
   }
 
-  const adoptedOutcome = proposal.votesFor > proposal.votesAgainst ? "FOR" : "AGAINST";
+  const adoptedOutcome = isChainElection
+    ? chainNumbers?.winnerLabel ?? ""
+    : proposal.votesFor > proposal.votesAgainst
+      ? "FOR"
+      : "AGAINST";
   const note = rawNote !== undefined ? sanitizeContent(rawNote) : undefined;
   const adoptedAt = new Date().toISOString();
   const meta = {
@@ -183,9 +259,13 @@ export async function POST(
     // Guardrail disclosure — what the numbers looked like at adoption time.
     fallbackGuardrails: {
       winShare: Number(winShare.toFixed(4)),
-      requiredWinShare: MIN_WIN_SHARE,
+      requiredWinShare: isChainElection
+        ? CHAIN_ELECTION_WIN_SHARE_FLOOR
+        : MIN_WIN_SHARE,
       uniqueVoters,
-      requiredUniqueVoters: MIN_UNIQUE_VOTERS,
+      requiredUniqueVoters: isChainElection
+        ? CHAIN_ELECTION_UNIQUE_VOTER_FLOOR
+        : MIN_UNIQUE_VOTERS,
       intentDeclaredAt: declaredAt ?? null,
       forced: force === true,
     },

@@ -118,7 +118,7 @@ describe("ChainBallotCards — five-option ballot v4", () => {
     expect(screen.getByText(/NOT LIVE TODAY/)).toBeInTheDocument();
   });
 
-  it("casts a chain option when an authenticated wallet clicks a card", async () => {
+  it("stages with Vote, then casts with Confirm vote when an authenticated wallet clicks", async () => {
     const mutateAsync = vi.fn().mockResolvedValue({});
     useCurrentUserMock.mockReturnValue({ data: { address: "0xabc", votingPower: 10 } });
     useProposalDetailMock.mockReturnValue({
@@ -128,18 +128,29 @@ describe("ChainBallotCards — five-option ballot v4", () => {
     useChangeVoteMock.mockReturnValue({ isPending: false, mutateAsync: vi.fn() });
 
     renderWithQuery(<ChainBallotCards proposalId="prop-chain-v4" proposal={chainProposal()} chainResult={RESULT} />);
-    await userEvent.click(screen.getByTestId("chain-option-ethereum"));
+    // The action button reads "Vote", not "Select" (Moxie review 2026-12-24).
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    const voteButtons = screen.getAllByRole("button", { name: "Vote" });
+    expect(voteButtons).toHaveLength(5);
 
+    // First click stages the choice — nothing cast yet, button now reads Confirm vote.
+    await userEvent.click(screen.getByTestId("chain-option-ethereum"));
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Confirm vote" })).toBeInTheDocument();
+
+    // Second click on the same card casts it.
+    await userEvent.click(screen.getByTestId("chain-option-ethereum"));
     expect(mutateAsync).toHaveBeenCalledWith("ethereum", expect.anything());
   });
 
-  it("does not offer Select buttons to an unauthenticated visitor", () => {
+  it("does not offer Vote buttons to an unauthenticated visitor", () => {
     useCurrentUserMock.mockReturnValue({ data: null });
     useProposalDetailMock.mockReturnValue({ data: { proposal: chainProposal(), chainResult: RESULT } });
     useCastVoteMock.mockReturnValue({ isPending: false, mutateAsync: vi.fn() });
     useChangeVoteMock.mockReturnValue({ isPending: false, mutateAsync: vi.fn() });
 
     renderWithQuery(<ChainBallotCards proposalId="prop-chain-v4" proposal={chainProposal()} chainResult={RESULT} />);
+    expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
     // The connect prompt is shown instead.
     expect(screen.getByText(/Connect to vote/)).toBeInTheDocument();
@@ -161,10 +172,42 @@ describe("ChainBallotResults — tally, leading badge, quorum/fallback line", ()
 
     expect(screen.getAllByText("Leading")).toHaveLength(1);
     expect(screen.getAllByText(/63\.1%/).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("chain-quorum-fallback-line")).toHaveTextContent(
-      /consensus-fallback/,
+    const line = screen.getByTestId("chain-quorum-fallback-line");
+    expect(line).toHaveTextContent(/consensus-fallback/);
+    expect(line).toHaveTextContent(/60% of FOR \+ AGAINST/);
+    expect(line).toHaveTextContent(/25 unique wallets/);
+    expect(line).not.toHaveTextContent(/ratification vote/);
+    // Short option names in the tally rows (Moxie review 2026-12-24).
+    expect(screen.getByTestId("chain-ballot-results")).toHaveTextContent("1. DogeOS, wait for mainnet");
+    expect(screen.getByTestId("chain-ballot-results")).not.toHaveTextContent(
+      "DogeOS, not live yet: vote to wait for DogeOS mainnet",
     );
-    expect(screen.getByTestId("chain-quorum-fallback-line")).toHaveTextContent(/25 unique wallets/);
-    expect(screen.getByTestId("chain-ballot-verdict")).toHaveTextContent(/DogeOS/);
+    expect(screen.getByTestId("chain-ballot-verdict")).toHaveTextContent(/DogeOS, wait for mainnet/);
+  });
+
+  it("shows Tied, not Leading, when two options share the top power", () => {
+    const tied = tallyChainBallot(
+      BALLOT_V4_OPTIONS,
+      [
+        { choice: "dogeos", total: 500, voters: 3 },
+        { choice: "ethereum", total: 500, voters: 2 },
+      ],
+      100_000,
+      5,
+    );
+    useProposalDetailMock.mockReturnValue({ data: { proposal: chainProposal(), chainResult: tied } });
+
+    renderWithQuery(
+      <ChainBallotResults
+        proposalId="prop-chain-v4"
+        proposal={chainProposal()}
+        chainResult={tied}
+        totalPower={100_000}
+      />,
+    );
+
+    expect(screen.queryByText("Leading")).toBeNull();
+    expect(screen.getAllByText("Tied")).toHaveLength(2);
+    expect(screen.getByTestId("chain-ballot-verdict")).toHaveTextContent(/tied at/);
   });
 });

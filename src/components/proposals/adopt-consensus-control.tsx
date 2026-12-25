@@ -5,9 +5,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Megaphone, Scale } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ApiRequestError, fetchApi, queryKeys, useCurrentUser } from "@/lib/api";
+import {
+  ApiRequestError,
+  fetchApi,
+  queryKeys,
+  useCurrentUser,
+  useProposalDetail,
+} from "@/lib/api";
 import { isAdminAddress } from "@/lib/constants";
-import { ProposalStatus, type Proposal } from "@/types";
+import { ProposalStatus, ProposalType, type Proposal } from "@/types";
 
 /** Cooling-off between the intent declaration and the adoption (mirror of
  * the route's constant — the server is the enforcer, this is the UX). */
@@ -32,6 +38,7 @@ const INTENT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
  */
 export function AdoptConsensusControl({ proposal }: { proposal: Proposal }) {
   const { data: me } = useCurrentUser({ retry: false });
+  const { data: detail } = useProposalDetail(proposal.id);
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState<"intent" | "adopt" | null>(null);
@@ -53,9 +60,19 @@ export function AdoptConsensusControl({ proposal }: { proposal: Proposal }) {
   const coolingOffOver = () =>
     coolingOffEndsAt !== null && Date.now() >= coolingOffEndsAt;
 
+  // Chain elections (ballot v4) have no FOR/AGAINST split: the guardrails are
+  // the winner's share of the power cast and the 25-wallet floor, computed
+  // live from the detail payload's chainResult.
+  const isChainElection = proposal.type === ProposalType.CHAIN_SELECTION;
   const forAgainst = proposal.votesFor + proposal.votesAgainst;
-  const winShare = forAgainst > 0 ? proposal.votesFor / forAgainst : 0;
-  const meetsShare = forAgainst > 0 && winShare >= 0.6;
+  const winShare = isChainElection
+    ? (detail?.chainResult?.fallback.winShare ?? 0) / 100
+    : forAgainst > 0
+      ? proposal.votesFor / forAgainst
+      : 0;
+  const meetsShare = isChainElection
+    ? winShare >= 0.6
+    : forAgainst > 0 && winShare >= 0.6;
 
   const call = async (body: Record<string, unknown>) => {
     await fetchApi(`/api/v1/proposals/${proposal.id}/adopt-consensus`, {
@@ -165,8 +182,9 @@ export function AdoptConsensusControl({ proposal }: { proposal: Proposal }) {
             {coolingOffEndsAt !== null
               ? new Date(coolingOffEndsAt).toLocaleString()
               : ""}
-            ). Adoption also prefers the winning side to hold ≥60% of
-            FOR+AGAINST with ≥100 unique voters; this vote currently shows{" "}
+            ). Adoption also requires the winning side to hold ≥60% of
+            {isChainElection ? " the power cast" : " FOR+AGAINST"} with ≥
+            {isChainElection ? "25" : "100"} unique voters; this vote currently shows{" "}
             {(winShare * 100).toFixed(1)}%
             {forAgainst > 0 ? "" : " of a zero FOR+AGAINST base"}. Falling short
             is allowed with an explicitly audited override, since these terms

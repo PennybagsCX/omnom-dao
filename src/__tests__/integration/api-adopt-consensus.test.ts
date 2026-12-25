@@ -125,6 +125,45 @@ async function adoptConsensus(body: unknown) {
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
+/** A CHAIN_SELECTION ballot v4 proposal with the five-option roster. */
+function chainElection(overrides: Record<string, unknown> = {}) {
+  return {
+    ...withOldIntent({
+      type: "CHAIN_SELECTION",
+      votesFor: 0,
+      votesAgainst: 0,
+      metadata: {
+        type: "CHAIN_SELECTION",
+        links: [],
+        tags: [],
+        options: [
+          { value: "dogeos", order: 1, label: "DogeOS, not live yet: vote to wait for DogeOS mainnet", live: false, blurb: "" },
+          { value: "ethereum", order: 2, label: "Ethereum mainnet", live: true, blurb: "" },
+          { value: "robinhood", order: 3, label: "Robinhood Chain", live: true, blurb: "" },
+          { value: "base", order: 4, label: "Base", live: true, blurb: "" },
+          { value: "no-relaunch", order: 5, label: "No relaunch", live: true, blurb: "" },
+        ],
+        fallbackIntentDeclaredAt: OLD_INTENT,
+        fallbackIntentDeclaredBy: ADMIN,
+      },
+    }),
+    ...overrides,
+  };
+}
+
+/** DB mock for the chain path: the per-choice tally query returns `rows`. */
+function mockChainDb(rows: Array<{ choice: string; total: number; voters: number }>, rowsAffected = 1) {
+  hoisted.execute.mockImplementation(async ({ sql }: { sql: string }) => {
+    if (sql.startsWith("SELECT choice, SUM(voting_power)")) {
+      return { rows, columns: [], rowsAffected: 0, lastInsertRowid: 0n };
+    }
+    if (sql.startsWith("UPDATE proposals")) {
+      return { rows: [], columns: [], rowsAffected, lastInsertRowid: 1n };
+    }
+    return { rows: [], columns: [], rowsAffected: 1, lastInsertRowid: 1n };
+  });
+}
+
 function findCall(prefix: string) {
   return hoisted.execute.mock.calls.find((c) =>
     (c[0] as { sql: string }).sql.startsWith(prefix),
@@ -316,5 +355,90 @@ describe("POST /api/v1/proposals/[id]/adopt-consensus — guardrails", () => {
     expect(status).toBe(200);
     const meta = JSON.parse(findCall("UPDATE proposals")![0].args[1] as string);
     expect(meta.adoptedOutcome).toBe("AGAINST");
+  });
+});
+
+describe("POST /api/v1/proposals/[id]/adopt-consensus — CHAIN_SELECTION ballot v4", () => {
+  it("refuses a chain fallback with 25+ wallets but <60% winner share", async () => {
+    hoisted.getProposalById.mockResolvedValue(chainElection());
+    // 30 voters but the leader holds only 40% of the power cast.
+    mockChainDb([
+      { choice: "dogeos", total: 400, voters: 20 },
+      { choice: "ethereum", total: 350, voters: 6 },
+      { choice: "base", total: 250, voters: 4 },
+    ]);
+    const { status, body } = await adoptConsensus({});
+    expect(status).toBe(409);
+    expect((body.error as { message: string }).message).toContain("Guardrails not met");
+    expect((body.error as { message: string }).message).toContain("60%");
+    expect((body.error as { message: string }).message).toContain("25");
+  });
+
+  it("refuses a chain fallback with >=60% share but fewer than 25 unique wallets", async () => {
+    hoisted.getProposalById.mockResolvedValue(chainElection());
+    mockChainDb([
+      { choice: "dogeos", total: 900, voters: 20 },
+      { choice: "base", total: 100, voters: 4 },
+    ]);
+    const { status, body } = await adoptConsensus({});
+    expect(status).toBe(409);
+    expect((body.error as { message: string }).message).toContain("24 unique wallets");
+    expect((body.error as { message: string }).message).toContain("needs >= 25");
+  });
+
+  it("refuses force on a CHAIN_SELECTION with no option roster (no empty outcome)", async () => {
+    // A CHAIN_SELECTION with metadata that has neither `options` nor `candidateChains`.
+    const noRoster = {
+      ...withOldIntent({
+        type: "CHAIN_SELECTION",
+        metadata: { type: "CHAIN_SELECTION", links: [], tags: [], fallbackIntentDeclaredAt: OLD_INTENT, fallbackIntentDeclaredBy: ADMIN },
+      }),
+    };
+    hoisted.getProposalById.mockResolvedValue(noRoster);
+    mockChainDb([]);
+    const { status, body } = await adoptConsensus({ force: true, note: "override" });
+    expect(status).toBe(409);
+    expect((body.error as { message: string }).message).toContain("no option roster");
+  });
+
+  it("records the real chain numbers when force overrides a failing guardrail", async () => {
+    hoisted.getProposalById
+      .mockResolvedValueOnce(chainElection())
+      .mockResolvedValue({ ...chainElection(), status: "EXECUTED" });
+    // 40% share, 10 voters: guardrails fail, force overrides and the disclosure stays honest.
+    mockChainDb([
+      { choice: "dogeos", total: 400, voters: 6 },
+      { choice: "base", total: 600, voters: 4 },
+    ]);
+    const { status } = await adoptConsensus({ force: true, note: "operator override" });
+    expect(status).toBe(200);
+    const meta = JSON.parse(findCall("UPDATE proposals")![0].args[1] as string);
+    expect(meta.fallbackGuardrails.forced).toBe(true);
+    expect(meta.fallbackGuardrails.requiredUniqueVoters).toBe(25);
+    expect(meta.fallbackGuardrails.uniqueVoters).toBe(10);
+    expect(meta.fallbackGuardrails.winShare).toBeCloseTo(0.6, 3);
+    expect(meta.adoptedOutcome).toBe("Base");
+  });
+
+  it("adopts the winning option once 60% and 25 wallets are met (not the Wave 1 100 floor)", async () => {
+    hoisted.getProposalById
+      .mockResolvedValueOnce(chainElection())
+      .mockResolvedValue({ ...chainElection(), status: "EXECUTED" });
+    mockChainDb([
+      { choice: "dogeos", total: 700, voters: 20 },
+      { choice: "base", total: 200, voters: 5 },
+    ]);
+
+    const { status, body } = await adoptConsensus({ note: "Fallback after quorum miss." });
+    expect(status).toBe(200);
+    expect((body.data as { proposal: { status: string } }).proposal.status).toBe("EXECUTED");
+
+    const meta = JSON.parse(findCall("UPDATE proposals")![0].args[1] as string);
+    expect(meta.adoptedAs).toBe("consensus-fallback");
+    expect(meta.adoptedOutcome).toBe("DogeOS, not live yet: vote to wait for DogeOS mainnet");
+    expect(meta.fallbackGuardrails.requiredUniqueVoters).toBe(25);
+    expect(meta.fallbackGuardrails.requiredWinShare).toBe(0.6);
+    expect(meta.fallbackGuardrails.uniqueVoters).toBe(25);
+    expect(meta.fallbackGuardrails.winShare).toBeCloseTo(700 / 900, 3);
   });
 });
