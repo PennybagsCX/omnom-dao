@@ -21,6 +21,7 @@ import "@rainbow-me/rainbowkit/styles.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { SiweAuthFlow } from "@/components/wallet/siwe-auth-flow";
+import { WalletConnectErrorGuard } from "@/components/wallet/wallet-connect-error-guard";
 import { AutoDevAuthTrigger } from "@/components/wallet/auto-dev-auth-trigger";
 import { DevLoginPanel } from "@/components/wallet/dev-login-panel";
 import { AutoInstallDevWalletClient } from "@/components/wallet/auto-install-client-component";
@@ -68,6 +69,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider theme={omnomTheme}>
           <SiweAuthFlow>
+            {/* Turns RainbowKit's unhandled connector rejections into a
+                readable toast instead of Next's "[object Object]" overlay. */}
+            <WalletConnectErrorGuard />
             <TooltipProvider delayDuration={150}>
               {children}
             </TooltipProvider>

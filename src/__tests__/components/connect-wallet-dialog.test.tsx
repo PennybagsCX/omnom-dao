@@ -32,7 +32,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: h.address, isConnected: h.isConnected }),
-  useConnect: () => ({ connect: vi.fn() }),
+  useConnect: () => ({ connect: vi.fn(), connectAsync: vi.fn() }),
   useDisconnect: () => ({ disconnect: h.disconnect }),
   useSignMessage: () => ({
     signMessageAsync: ({ message }: { message: string }) =>

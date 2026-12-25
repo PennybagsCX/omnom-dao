@@ -42,6 +42,7 @@ import {
   tallyProposalByHolderClass,
 } from "@/lib/proposal-service";
 import { loadReferendum, referendumQuestionLabel, type Referendum } from "@/lib/referendum";
+import { pickVotePageBallot as pickBallot } from "@/lib/vote-page";
 import { ShareButtons } from "@/components/shared/share-buttons";
 import { formatDateTime, versionFromDate } from "@/lib/utils";
 import { pinnedOrLiveDenominator, totalQuadraticPower } from "@/lib/voting-power";
@@ -82,13 +83,28 @@ function formatDay(iso: string): string {
   });
 }
 
+/**
+ * Pick the ONE vote the /vote hub shows above the fold.
+ *
+ * `loadReferendum` already returns the live proposals ordered by
+ * `votingStartsAt DESC`. Two proposals can share a start timestamp (the
+ * mock seed's quorum-default and the ballot-v4 chain election both open at
+ * noon ET on Dec 25 2026), so the SQL sort alone is not a tie-break. The
+ * operator's relaunch ballot is the headline vote — when a live
+ * CHAIN_SELECTION with a multi-option roster is live, it wins the tie.
+ * Rule lives in `@/lib/vote-page` so it is unit-testable.
+ */
+function pickVotePageBallot(others: Proposal[]): Proposal | null {
+  return pickBallot(others);
+}
+
 export default async function VotePage() {
   // Active votes come in two shapes: a tagged referendum (one campaign, N
   // question ballots — see src/lib/referendum.ts) or the classic single
   // live proposal. The referendum layout takes precedence; the legacy
   // single-proposal layout is untouched fallback for non-referendum votes.
   const { referendum, others, total } = await loadReferendum();
-  const current = others[0] ?? null;
+  const current = pickVotePageBallot(others);
   // The operator approves the ballot at noon ET, so `voting_starts_at` = approval
   // time. If the ballot is approved a little early it is ACTIVE with a start in
   // the future: the ballot card already says "Voting has not started yet", so

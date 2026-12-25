@@ -40,6 +40,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { HolderBadge } from "@/components/shared/holder-badge";
 import { buildSiweMessage } from "@/lib/siwe";
+import { walletConnectErrorMessage } from "@/lib/wallet-errors";
 import { DEV_ADDRESS, isDevMockWalletActive } from "@/config/dev-mock-provider";
 import { ApiRequestError, fetchApi } from "@/lib/api";
 import { formatCompact, shortenAddress } from "@/lib/utils";
@@ -88,19 +89,27 @@ export function ConnectWalletDialog({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { address, isConnected } = useAccount();
-  const { connect } = useConnect();
+  const { connectAsync } = useConnect();
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
-
-  // Connect via the dev mock wallet's injected provider (dev only).
-  const connectDevWallet = useCallback(() => {
-    connect({ connector: injected() });
-  }, [connect]);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<VerifyResponseData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const startedRef = useRef(false);
+
+  // Connect via the dev mock wallet's injected provider (dev only).
+  // wagmi v2's connectAsync() returns a promise that rejects with the raw
+  // connector error ({ code: 4001, message: "wallet must has at least one
+  // account" }) — the bare `connect` (mutate) is fire-and-forget and throws
+  // nothing at the call site. Without a catch the rejection is unhandled,
+  // which Next's dev overlay prints as "[object Object]".
+  const connectDevWallet = useCallback(() => {
+    void connectAsync({ connector: injected() }).catch((err: unknown) => {
+      setPhase("error");
+      setErrorMsg(walletConnectErrorMessage(err));
+    });
+  }, [connectAsync]);
 
   // Guards against re-entrant verify runs. `isConnected` can flicker
   // mid-flow (WalletConnect session settle, hardware-wallet transport
