@@ -252,7 +252,7 @@ export async function GET(
     // SELECT; class lookup is in-memory over the cached snapshot.
     const wantsClassTallies = proposal.votingStartsAt !== null || voterCount > 0;
     const classTallies: ProposalClassTally[] = wantsClassTallies
-      ? await tallyProposalByHolderClass(id)
+      ? await tallyProposalByHolderClass(id, getChainOptions(proposal))
       : [];
     let totalPower = 0;
     if (wantsClassTallies) {

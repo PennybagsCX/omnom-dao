@@ -154,7 +154,9 @@ describe("GET /api/v1/proposals/[id] — myVote hydration against the real schem
     expect(data.classTallies).toHaveLength(7);
     expect(data.classTallies.filter((t) => t.count === 1)).toHaveLength(1);
     expect(data.totalPower).toBe(581973790);
-    expect(hoisted.tallyProposalByHolderClass).toHaveBeenCalledWith(PROPOSAL_ID);
+    // Legacy (non-chain) proposal: getChainOptions returns null, so the tally
+    // gets an explicit null roster and keeps the FOR/AGAINST/ABSTAIN layout.
+    expect(hoisted.tallyProposalByHolderClass).toHaveBeenCalledWith(PROPOSAL_ID, null);
   });
 
   it("returns empty classTallies and skips the tally for a proposal without a voting window", async () => {

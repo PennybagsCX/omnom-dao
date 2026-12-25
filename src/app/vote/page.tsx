@@ -137,10 +137,13 @@ export default async function VotePage() {
   );
   const historyRows = finalized.filter((p) => !executedHero.includes(p));
   // Per-class turnout for every past vote card (1 indexed query per proposal;
-  // class lookup is in-memory over the cached snapshot).
+  // class lookup is in-memory over the cached snapshot). Chain ballots pass
+  // their option roster so byChoice is per-option, not FOR/AGAINST/ABSTAIN.
   const finalizedTallies = new Map(
     await Promise.all(
-      finalized.map(async (p) => [p.id, await tallyProposalByHolderClass(p.id)] as const),
+      finalized.map(
+        async (p) => [p.id, await tallyProposalByHolderClass(p.id, getChainOptions(p))] as const,
+      ),
     ),
   );
 
@@ -207,9 +210,9 @@ export default async function VotePage() {
   }): number => pinnedOrLiveDenominator(p, totalPower);
 
   // Per-holder-class breakdown of the current vote (FGE "Who has voted"
-  // analogue). Empty when nothing is live.
+  // analogue). Empty when nothing is live. Chain ballots pass their roster.
   const classTallies = current
-    ? await tallyProposalByHolderClass(current.id)
+    ? await tallyProposalByHolderClass(current.id, getChainOptions(current))
     : [];
 
   // Multi-option chain ballot (ballot v4): compute the per-option tally here
@@ -667,7 +670,9 @@ async function ReferendumHub({
   // layout and the detail pages show, one per referendum question.
   const talliesByQuestion = new Map(
     await Promise.all(
-      referendum.proposals.map(async (p) => [p.id, await tallyProposalByHolderClass(p.id)] as const),
+      referendum.proposals.map(
+        async (p) => [p.id, await tallyProposalByHolderClass(p.id, getChainOptions(p))] as const,
+      ),
     ),
   );
 

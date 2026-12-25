@@ -142,4 +142,140 @@ describe("tallyProposalByHolderClass", () => {
       expect(t.byChoice.every((b) => b.count === 0)).toBe(true);
     }
   });
+
+  /* ── chain ballot (ballot v4): byChoice is the option roster ───────── */
+
+  it("legacy ballot: byChoice is the FOR/AGAINST/ABSTAIN triple in ballot order", async () => {
+    const { tallyProposalByHolderClass } = await import("@/lib/proposal-service");
+    tallyHoisted.execute.mockResolvedValue({
+      rows: [{ voter_address: "0xwhale", choice: "FOR" }],
+      columns: [],
+      rowsAffected: 0,
+      lastInsertRowid: 0n,
+    });
+    tallyHoisted.lookupHolderClasses.mockResolvedValue(
+      new Map([["0xwhale", HolderClass.WHALE]]),
+    );
+
+    // No roster → legacy layout. Passing null is the non-chain call shape.
+    const tallies = await tallyProposalByHolderClass("prop-legacy", null);
+    const whale = tallies.find((t) => t.holderClass === HolderClass.WHALE)!;
+    expect(whale.chainOptions).toBeUndefined();
+    expect(whale.byChoice.map((b) => b.choice)).toEqual([
+      VoteChoice.FOR,
+      VoteChoice.AGAINST,
+      VoteChoice.ABSTAIN,
+    ]);
+    expect(whale.byChoice.map((b) => b.label)).toEqual(["For", "Against", "Abstain"]);
+    expect(whale.byChoice.find((b) => b.choice === VoteChoice.FOR)!.count).toBe(1);
+    // No chain-only fields leak into a legacy tally.
+    expect(whale.byChoice.every((b) => b.optionValue === undefined)).toBe(true);
+  });
+
+  it("chain ballot: byChoice is the option roster in ballot order with shortLabel labels", async () => {
+    const { tallyProposalByHolderClass } = await import("@/lib/proposal-service");
+    const { BALLOT_V4_OPTIONS } = await import("@/lib/chain-ballot");
+
+    // 8 seeded chain votes: 3 dogeos, 2 ethereum, 1 robinhood, 1 base,
+    // 1 no-relaunch — exactly the mock-mode shape from the bug report.
+    tallyHoisted.execute.mockResolvedValue({
+      rows: [
+        { voter_address: "0xwhale", choice: "dogeos" },
+        { voter_address: "0xwhale2", choice: "dogeos" },
+        { voter_address: "0xwhale3", choice: "dogeos" },
+        { voter_address: "0xdolphin", choice: "ethereum" },
+        { voter_address: "0xdolphin2", choice: "ethereum" },
+        { voter_address: "0xfish", choice: "robinhood" },
+        { voter_address: "0xfish2", choice: "base" },
+        { voter_address: "0xfish3", choice: "no-relaunch" },
+      ],
+      columns: [],
+      rowsAffected: 0,
+      lastInsertRowid: 0n,
+    });
+    tallyHoisted.lookupHolderClasses.mockResolvedValue(
+      new Map([
+        ["0xwhale", HolderClass.WHALE],
+        ["0xwhale2", HolderClass.WHALE],
+        ["0xwhale3", HolderClass.WHALE],
+        ["0xdolphin", HolderClass.DOLPHIN],
+        ["0xdolphin2", HolderClass.DOLPHIN],
+        ["0xfish", HolderClass.FISH],
+        ["0xfish2", HolderClass.FISH],
+        ["0xfish3", HolderClass.FISH],
+      ]),
+    );
+
+    const tallies = await tallyProposalByHolderClass("prop-chain", BALLOT_V4_OPTIONS);
+
+    // Every class row carries one bucket per option, in the roster's order
+    // (DogeOS #1 → No relaunch #5), labelled with the short display label.
+    expect(tallies).toHaveLength(7);
+    for (const t of tallies) {
+      expect(t.chainOptions).toBe(true);
+      expect(t.byChoice.map((b) => b.choice)).toEqual(
+        BALLOT_V4_OPTIONS.map((o) => o.value),
+      );
+      expect(t.byChoice.map((b) => b.label)).toEqual(
+        BALLOT_V4_OPTIONS.map((o) => o.shortLabel),
+      );
+      expect(t.byChoice.map((b) => b.optionValue)).toEqual(
+        BALLOT_V4_OPTIONS.map((o) => o.value),
+      );
+    }
+
+    // WHALE: 3 × dogeos, 100% of its ballots.
+    const whale = tallies.find((t) => t.holderClass === HolderClass.WHALE)!;
+    expect(whale.count).toBe(3);
+    expect(whale.byChoice.find((b) => b.choice === "dogeos")!.count).toBe(3);
+    expect(whale.byChoice.find((b) => b.choice === "dogeos")!.percentage).toBe(100);
+    expect(whale.byChoice.find((b) => b.choice === "ethereum")!.count).toBe(0);
+
+    // DOLPHIN: 2 × ethereum.
+    const dolphin = tallies.find((t) => t.holderClass === HolderClass.DOLPHIN)!;
+    expect(dolphin.count).toBe(2);
+    expect(dolphin.byChoice.find((b) => b.choice === "ethereum")!.count).toBe(2);
+
+    // SEAHORSE: FISH collapses in → robinhood 1, base 1, no-relaunch 1.
+    const seahorse = tallies.find((t) => t.holderClass === HolderClass.SEAHORSE)!;
+    expect(seahorse.count).toBe(3);
+    expect(seahorse.byChoice.find((b) => b.choice === "robinhood")!.count).toBe(1);
+    expect(seahorse.byChoice.find((b) => b.choice === "base")!.count).toBe(1);
+    expect(seahorse.byChoice.find((b) => b.choice === "no-relaunch")!.count).toBe(1);
+
+    // Sum of the per-option counts equals the class's ballot count (no lost
+    // ballots, none double-counted).
+    for (const t of tallies) {
+      expect(t.byChoice.reduce((s, b) => s + b.count, 0)).toBe(t.count);
+    }
+  });
+
+  it("chain ballot: an off-roster choice is still counted (never silently dropped)", async () => {
+    const { tallyProposalByHolderClass } = await import("@/lib/proposal-service");
+    const { BALLOT_V4_OPTIONS } = await import("@/lib/chain-ballot");
+    tallyHoisted.execute.mockResolvedValue({
+      rows: [
+        { voter_address: "0xwhale", choice: "dogeos" },
+        { voter_address: "0xwhale2", choice: "solana" }, // Solana was cut from v4
+      ],
+      columns: [],
+      rowsAffected: 0,
+      lastInsertRowid: 0n,
+    });
+    tallyHoisted.lookupHolderClasses.mockResolvedValue(
+      new Map([
+        ["0xwhale", HolderClass.WHALE],
+        ["0xwhale2", HolderClass.WHALE],
+      ]),
+    );
+
+    const tallies = await tallyProposalByHolderClass("prop-chain-offroster", BALLOT_V4_OPTIONS);
+    const whale = tallies.find((t) => t.holderClass === HolderClass.WHALE)!;
+    expect(whale.count).toBe(2);
+    expect(whale.byChoice.find((b) => b.choice === "dogeos")!.count).toBe(1);
+    // Off-roster bucket appears after the 5 roster entries, labelled by value.
+    expect(whale.byChoice).toHaveLength(BALLOT_V4_OPTIONS.length + 1);
+    expect(whale.byChoice.at(-1)!.choice).toBe("solana");
+    expect(whale.byChoice.at(-1)!.count).toBe(1);
+  });
 });

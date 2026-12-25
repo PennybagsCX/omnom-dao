@@ -22,7 +22,28 @@ const VOTE_BAR_CLASS: Record<string, string> = {
   ABSTAIN: "bg-slate-500",
 };
 
+/**
+ * Chain-option segment colours (ballot v4). Deliberately distinct hues so a
+ * five-way election reads at a glance; the legacy tri-colour bar is left
+ * untouched for FOR/AGAINST/ABSTAIN ballots.
+ */
+const CHAIN_BAR_CLASS: Record<string, string> = {
+  dogeos: "bg-amber-400",
+  ethereum: "bg-indigo-400",
+  robinhood: "bg-emerald-400",
+  base: "bg-sky-400",
+  "no-relaunch": "bg-slate-500",
+};
+const CHAIN_BAR_FALLBACK = "bg-fuchsia-400";
+
+/** Fallback for a chain option whose value has no explicit colour. */
+function chainBarClass(optionValue: string | undefined): string {
+  if (!optionValue) return CHAIN_BAR_FALLBACK;
+  return CHAIN_BAR_CLASS[optionValue] ?? CHAIN_BAR_FALLBACK;
+}
+
 export function ProposalClassRow({ row }: { row: ProposalClassTally }) {
+  const isChain = row.chainOptions === true || row.byChoice.some((bc) => bc.optionValue);
   return (
     <div
       className={cn(
@@ -64,7 +85,10 @@ export function ProposalClassRow({ row }: { row: ProposalClassTally }) {
             return (
               <div
                 key={bc.choice}
-                className={cn("h-full transition-all duration-500", VOTE_BAR_CLASS[bc.choice])}
+                className={cn(
+                  "h-full transition-all duration-500",
+                  isChain ? chainBarClass(bc.optionValue ?? bc.choice) : VOTE_BAR_CLASS[bc.choice],
+                )}
                 style={{ width: `${widthPct}%` }}
                 title={`${bc.label}: ${bc.count}`}
               />
@@ -73,8 +97,15 @@ export function ProposalClassRow({ row }: { row: ProposalClassTally }) {
         )}
       </div>
 
-      {/* Per-choice label strip below the bar — gold counts, dim labels. */}
-      <div className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1 text-xs">
+      {/* Per-choice label strip below the bar — gold counts, dim labels.
+          Chain ballots list one entry per option (ballot order); legacy
+          ballots keep the three-column FOR/AGAINST/ABSTAIN grid. */}
+      <div
+        className={cn(
+          "mt-2 grid gap-x-3 gap-y-1 text-xs",
+          isChain ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3",
+        )}
+      >
         {row.byChoice.map((bc) => (
           <div key={bc.choice} className="flex items-baseline gap-1.5">
             <span className="font-mono font-bold text-gold tabular-nums">
@@ -94,6 +125,11 @@ export function ProposalClassRow({ row }: { row: ProposalClassTally }) {
  * Full "Who has voted" card: centered header, per-class rows, and an empty
  * state when no ballots have been cast. Renders the rows it is given —
  * callers decide where the tallies come from (server tally per proposal).
+ *
+ * Chain ballots: the rows' `byChoice` is the option roster (see
+ * `tallyProposalByHolderClass(id, getChainOptions(proposal))`), so each row
+ * shows one count per chain option instead of the legacy For/Against/Abstain
+ * triple. No prop change is needed — the tally carries `chainOptions`.
  */
 export function ClassBreakdownCard({
   tallies,
@@ -103,12 +139,16 @@ export function ClassBreakdownCard({
   className?: string;
 }) {
   const ballotsCast = tallies.reduce((sum, row) => sum + row.count, 0);
+  const isChain = tallies.some((row) => row.chainOptions === true);
   return (
     <Card className={className}>
       <CardHeader className="text-center">
         <CardTitle className="inline-flex items-center justify-center gap-2 text-base">
           <Users className="h-4 w-4" aria-hidden /> Who has voted
         </CardTitle>
+        {isChain && (
+          <p className="text-xs text-text-dim">By chain option</p>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {ballotsCast === 0 ? (

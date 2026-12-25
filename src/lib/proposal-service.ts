@@ -9,6 +9,7 @@ import {
   VoteChoice,
 } from "@/types";
 import { EMOJI_KEYS, emptyEmojiCounts, type EmojiKey } from "@/lib/emoji-reactions";
+import type { ChainOption } from "@/lib/chain-ballot";
 
 /**
  * Proposal data-access service.
@@ -319,6 +320,23 @@ export type { ProposalRow };
 
 const CHOICES: VoteChoice[] = [VoteChoice.FOR, VoteChoice.AGAINST, VoteChoice.ABSTAIN];
 
+/**
+ * One bucket of a holder-class tally.
+ *
+ * Legacy FOR/AGAINST/ABSTAIN ballots use `choice` (a VoteChoice) and the
+ * VOTE_CHOICE_CONFIG label. A CHAIN_SELECTION multi-option ballot instead
+ * carries the option's stable `value` (dogeos, ethereum, …) and its
+ * shortLabel — the same roster `getChainOptions()` defines.
+ */
+export interface ProposalChoiceTally {
+  choice: string;
+  label: string;
+  count: number;
+  percentage: number;
+  /** Present when this bucket came from a chain-option roster (ballot v4). */
+  optionValue?: string;
+}
+
 export interface ProposalClassTally {
   holderClass: HolderClass;
   label: string;
@@ -328,34 +346,49 @@ export interface ProposalClassTally {
   /** Snapshot wallets in this class (any of them may vote). */
   eligibleCount: number;
   turnoutPercentage: number;
-  byChoice: Array<{
-    choice: VoteChoice;
-    label: string;
-    count: number;
-    percentage: number;
-  }>;
+  /**
+   * Per-choice breakdown. Legacy FOR/AGAINST/ABSTAIN on a plain ballot; the
+   * chain option roster (in ballot order) on a CHAIN_SELECTION multi-option
+   * ballot. Never both.
+   */
+  byChoice: ProposalChoiceTally[];
+  /**
+   * True when byChoice is the chain-option roster rather than the legacy
+   * FOR/AGAINST/ABSTAIN triple. Consumers use this to pick the layout.
+   */
+  chainOptions?: boolean;
 }
+
+/**
+ * One bucket key for the per-class tally. Legacy ballots only ever use
+ * FOR/AGAINST/ABSTAIN; a chain ballot uses its option `value` strings. The
+ * bucket map is keyed by `string` so one code path serves both, but the
+ * zeroed roster is passed in by the caller — see `proposalClassBuckets`.
+ */
+export type ProposalChoiceKey = string;
+
+/** The legacy three-bucket roster (every ballot before ballot v4). */
+export const LEGACY_PROPOSAL_CHOICES: readonly VoteChoice[] = CHOICES;
 
 /**
  * Bucket raw (voter_address, choice) rows into holder classes. Pure so it is
  * unit-testable without a database. FISH (legacy alias) and snapshot-unknown
  * addresses collapse into SEAHORSE — losing votes silently would be worse
  * than a noisy bucket (same convention as election-tally).
+ *
+ * `choices` is the zeroed roster every class starts with: the legacy
+ * FOR/AGAINST/ABSTAIN triple by default, or the proposal's chain-option
+ * values on a CHAIN_SELECTION multi-option ballot. Rows whose choice is NOT
+ * in the roster are still counted (they add a key) so no ballot is ever lost.
  */
 export function bucketProposalVotesByClass(
-  rows: Array<{ voterAddress: string; choice: VoteChoice }>,
+  rows: Array<{ voterAddress: string; choice: string }>,
   classesByAddress: Map<string, HolderClass | null>,
-): Map<HolderClass, Map<VoteChoice, number>> {
-  const buckets = new Map<HolderClass, Map<VoteChoice, number>>();
+  choices: readonly string[] = LEGACY_PROPOSAL_CHOICES,
+): Map<HolderClass, Map<ProposalChoiceKey, number>> {
+  const buckets = new Map<HolderClass, Map<ProposalChoiceKey, number>>();
   for (const cls of HOLDER_CLASS_ORDER) {
-    buckets.set(
-      cls,
-      new Map<VoteChoice, number>([
-        [VoteChoice.FOR, 0],
-        [VoteChoice.AGAINST, 0],
-        [VoteChoice.ABSTAIN, 0],
-      ]),
-    );
+    buckets.set(cls, new Map<ProposalChoiceKey, number>(choices.map((c) => [c, 0])));
   }
   const seahorse = buckets.get(HolderClass.SEAHORSE)!;
 
@@ -374,9 +407,16 @@ export function bucketProposalVotesByClass(
 /**
  * Turnout and per-choice breakdown of one proposal's votes, bucketed by
  * snapshot holder class — backs the /vote page's "Who has voted" section.
+ *
+ * Chain-aware: when `chainOptions` is a non-empty roster (from
+ * `getChainOptions(proposal)` — the single source of option order/labels),
+ * `byChoice` is that roster in ballot order (shortLabel as the label) and
+ * `chainOptions` is true. Otherwise the legacy FOR/AGAINST/ABSTAIN triple is
+ * unchanged — same buckets, same labels, same percentages.
  */
 export async function tallyProposalByHolderClass(
   proposalId: string,
+  chainOptions: ChainOption[] | null = null,
 ): Promise<ProposalClassTally[]> {
   const res = await db.execute({
     sql: `SELECT voter_address, choice FROM votes WHERE proposal_id = ?`,
@@ -384,18 +424,36 @@ export async function tallyProposalByHolderClass(
   });
   const rows = res.rows.map((r) => ({
     voterAddress: r.voter_address as string,
-    choice: r.choice as VoteChoice,
+    choice: r.choice as string,
   }));
   const classesByAddress = await lookupHolderClasses(
     rows.map((r) => r.voterAddress.toLowerCase()),
   );
-  const buckets = bucketProposalVotesByClass(rows, classesByAddress);
+
+  const isChain = chainOptions !== null && chainOptions.length > 0;
+  const roster: string[] = isChain
+    ? chainOptions.map((o) => o.value)
+    : [...LEGACY_PROPOSAL_CHOICES];
+  const labelFor = (key: string): string => {
+    if (isChain) {
+      return chainOptions.find((o) => o.value === key)?.shortLabel ?? key;
+    }
+    return (CHOICES as string[]).includes(key)
+      ? VOTE_CHOICE_CONFIG[key as VoteChoice].label
+      : key;
+  };
+
+  const buckets = bucketProposalVotesByClass(rows, classesByAddress, roster);
 
   return HOLDER_CLASS_ORDER.map((cls) => {
     const cfg = HOLDER_CLASS_CONFIG[cls];
     const perChoice = buckets.get(cls)!;
     const count = [...perChoice.values()].reduce((sum, n) => sum + n, 0);
     const eligibleCount = SNAPSHOT.expectedDistribution[DISTRIBUTION_KEY[cls]] ?? 0;
+    // Roster order first, then any off-roster choice actually cast (never
+    // drop a ballot from the breakdown).
+    const extraKeys = [...perChoice.keys()].filter((k) => !roster.includes(k));
+    const keys = [...roster, ...extraKeys];
     return {
       holderClass: cls,
       label: cfg.label,
@@ -403,13 +461,14 @@ export async function tallyProposalByHolderClass(
       count,
       eligibleCount,
       turnoutPercentage: eligibleCount > 0 ? (count / eligibleCount) * 100 : 0,
-      byChoice: CHOICES.map((choice) => ({
-        choice,
-        label: VOTE_CHOICE_CONFIG[choice].label,
-        count: perChoice.get(choice) ?? 0,
-        percentage:
-          count > 0 ? ((perChoice.get(choice) ?? 0) / count) * 100 : 0,
+      byChoice: keys.map((key) => ({
+        choice: key,
+        label: labelFor(key),
+        count: perChoice.get(key) ?? 0,
+        percentage: count > 0 ? ((perChoice.get(key) ?? 0) / count) * 100 : 0,
+        ...(isChain ? { optionValue: key } : {}),
       })),
+      ...(isChain ? { chainOptions: true } : {}),
     };
   });
 }

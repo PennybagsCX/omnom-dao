@@ -14,6 +14,7 @@ import {
 } from "@/lib/election";
 import { buildResults, loadElection, tally } from "@/lib/election-tally";
 import { listFinalizedProposals, tallyProposalByHolderClass } from "@/lib/proposal-service";
+import { getChainOptions } from "@/lib/chain-ballot";
 import { FinalizedProposalRow } from "@/components/results/finalized-proposal-row";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +90,9 @@ export default async function ResultsPage() {
   // class lookup is in-memory over the cached snapshot).
   const talliesByProposal = new Map(
     await Promise.all(
-      finalized.map(async (p) => [p.id, await tallyProposalByHolderClass(p.id)] as const),
+      finalized.map(
+        async (p) => [p.id, await tallyProposalByHolderClass(p.id, getChainOptions(p))] as const,
+      ),
     ),
   );
 
