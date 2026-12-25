@@ -269,7 +269,9 @@ export const CHAIN_ELECTION_UNIQUE_VOTER_FLOOR = 25;
 /**
  * Winner-share guardrail for a chain election's consensus fallback.
  *
- * The ballot copy (Moxie, 2026-12-24) states "at least 60% of FOR + AGAINST".
+ * The ballot copy (Moxie, 2026-12-24, corrected 2026-12-25) states "at least 60%
+ * of the voting power cast" — the FOR + AGAINST phrasing was Wave 1 vocabulary
+ * and does not exist on a five-option ballot.
  * On a multi-option election there is no FOR/AGAINST split: the equivalent
  * quantity is the winning option's share of ALL voting power cast, which is
  * what the `/adopt-consensus` route must enforce for a CHAIN_SELECTION so the
@@ -425,7 +427,7 @@ export function quorumFallbackLine(
   }
   return (
     `${head} If quorum is not reached, the most-voted option is adopted as the community's ` +
-    `working consensus only if it has at least 60% of FOR + AGAINST and at least ` +
+    `working consensus only if it holds at least 60% of the voting power cast and at least ` +
     `${CHAIN_ELECTION_UNIQUE_VOTER_FLOOR} unique wallets voted. The adopting address declares ` +
     `intent for 24 hours, then the outcome is recorded as consensus-fallback. This is ` +
     `core-community ratification, not a mass mandate.`

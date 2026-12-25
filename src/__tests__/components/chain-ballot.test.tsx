@@ -174,7 +174,7 @@ describe("ChainBallotResults — tally, leading badge, quorum/fallback line", ()
     expect(screen.getAllByText(/63\.1%/).length).toBeGreaterThan(0);
     const line = screen.getByTestId("chain-quorum-fallback-line");
     expect(line).toHaveTextContent(/consensus-fallback/);
-    expect(line).toHaveTextContent(/60% of FOR \+ AGAINST/);
+    expect(line).toHaveTextContent(/60% of the voting power cast/);
     expect(line).toHaveTextContent(/25 unique wallets/);
     expect(line).not.toHaveTextContent(/ratification vote/);
     // Short option names in the tally rows (Moxie review 2026-12-24).

@@ -272,7 +272,7 @@ describe("quorumFallbackLine", () => {
   it("uses Moxie's exact consensus-fallback wording when quorum is missed", () => {
     const line = quorumFallbackLine({ quorumRequired: 5, quorumMet: false, uniqueVoters: 10 });
     expect(line).toBe(
-      "Quorum: 5% of participating quadratic power. If quorum is not reached, the most-voted option is adopted as the community's working consensus only if it has at least 60% of FOR + AGAINST and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.",
+      "Quorum: 5% of participating quadratic power. If quorum is not reached, the most-voted option is adopted as the community's working consensus only if it holds at least 60% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.",
     );
     // The old Kai-written clause is gone — it is not the published rule.
     expect(line).not.toContain("re-confirmed in a later ratification vote");
