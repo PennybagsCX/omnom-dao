@@ -89,6 +89,14 @@ export default async function VotePage() {
   // single-proposal layout is untouched fallback for non-referendum votes.
   const { referendum, others, total } = await loadReferendum();
   const current = others[0] ?? null;
+  // The operator approves the ballot at noon ET, so `voting_starts_at` = approval
+  // time. If the ballot is approved a little early it is ACTIVE with a start in
+  // the future: the ballot card already says "Voting has not started yet", so
+  // the header badge + countdown must not claim it is open either.
+  const notStarted =
+    current !== null &&
+    current.votingStartsAt !== null &&
+    Date.parse(current.votingStartsAt) > new Date().getTime();
   // Multi-option chain ballot (ballot v4): the live proposal renders the
   // 5-option card UI instead of FOR/AGAINST/ABSTAIN.
   const chainBallot = current !== null && getChainOptions(current) !== null;
@@ -223,9 +231,9 @@ export default async function VotePage() {
             <div className="mb-2 flex flex-col items-center justify-center gap-2">
               <VoteIcon className="h-6 w-6 text-gold" aria-hidden />
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <ProposalStatusBadge status={ProposalStatus.ACTIVE} pulse />
+                <ProposalStatusBadge status={ProposalStatus.ACTIVE} pulse={!notStarted} />
                 <span className="text-xs font-medium uppercase tracking-widest text-text-dim">
-                  {PROPOSAL_TYPE_CONFIG[current.type]?.label ?? current.type}
+                  {notStarted ? "Voting opens soon" : PROPOSAL_TYPE_CONFIG[current.type]?.label ?? current.type}
                 </span>
               </div>
             </div>
@@ -241,8 +249,19 @@ export default async function VotePage() {
           </div>
 
           {/* Countdown — same column and panel as the FGE page. Explicit
-              closed-state text: the component default reads as stale copy. */}
-          {current.votingEndsAt && (
+              closed-state text: the component default reads as stale copy.
+              If the ballot is ACTIVE but its start is still in the future,
+              count down to the open instead of claiming it is live. */}
+          {notStarted && current.votingStartsAt ? (
+            <div className="mx-auto mt-6 max-w-xl">
+              <CountdownTimer
+                target={current.votingStartsAt}
+                label="Voting opens in"
+                closedText="Voting is now live"
+                ariaLabel={`Voting opens in — ${current.title}`}
+              />
+            </div>
+          ) : current.votingEndsAt ? (
             <div className="mx-auto mt-6 max-w-xl">
               <CountdownTimer
                 target={current.votingEndsAt}
@@ -251,7 +270,7 @@ export default async function VotePage() {
                 ariaLabel={`Voting closes in — ${current.title}`}
               />
             </div>
-          )}
+          ) : null}
 
           {/* Stats — same gold grid as the FGE page */}
           <div className="mt-6 grid gap-3 rounded-xl border border-border bg-bg-elevated/40 p-4 text-center sm:grid-cols-3">
@@ -289,7 +308,17 @@ export default async function VotePage() {
             new Date().getTime() < new Date(current.votingEndsAt).getTime() && (
               <p className="mt-4 flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
                 <CalendarClock className="h-4 w-4" aria-hidden />
-                <span>voting closes</span> {formatDateTime(current.votingEndsAt)}
+                {notStarted && current.votingStartsAt ? (
+                  <>
+                    <span>voting opens</span> {formatDateTime(current.votingStartsAt)}
+                    <span aria-hidden>·</span>
+                    <span>closes</span> {formatDateTime(current.votingEndsAt)}
+                  </>
+                ) : (
+                  <>
+                    <span>voting closes</span> {formatDateTime(current.votingEndsAt)}
+                  </>
+                )}
               </p>
             )}
 
@@ -297,7 +326,11 @@ export default async function VotePage() {
           <ShareButtons
             path="/vote"
             version={versionFromDate(current.votingEndsAt)}
-            title={`Voting is live on $OMNOM DAO: ${current.title}`}
+            title={
+              notStarted
+                ? `Chain vote opens ${formatDateTime(current.votingStartsAt ?? "")} on $OMNOM DAO: ${current.title}`
+                : `Voting is live on $OMNOM DAO: ${current.title}`
+            }
             className="mt-5"
           />
 

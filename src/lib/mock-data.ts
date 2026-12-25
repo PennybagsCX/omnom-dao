@@ -408,6 +408,16 @@ const quorumStart = torontoNoonToday();
 const quorumEnd = new Date(quorumStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
 /**
+ * Ballot v4 chain-election window (operator order 2026-12-24): opens noon EST
+ * Fri Dec 25 2026 (17:00Z), closes noon EST Fri Jan 8 2027 (17:00Z) — the
+ * 14-day CHAIN_SELECTION window (336h). Fixed dates, not relative to boot:
+ * the review build has to render the same open/close the real ballot will
+ * carry when the operator approves it at noon EST.
+ */
+const CHAIN_ELECTION_OPENS_AT = "2026-12-25T17:00:00.000Z";
+const CHAIN_ELECTION_CLOSES_AT = "2027-01-08T17:00:00.000Z";
+
+/**
  * The mock election mirrors the REAL closed FGE (window + outcome per
  * DOCS/ELECTION-RESULTS.md) so local dev/CI renders the same archive state
  * prod does — the election is over, Quadratic voting won 23/35 ballots.
@@ -805,7 +815,7 @@ function buildSeed(): MockStore {
 
 ## Instrument
 
-\`CHAIN_SELECTION\`, 14-day window, quorum 5%, quadratic power from the pinned ever-held snapshot (25,504 wallets, floor(sqrt(balance))). Every ever-held wallet maps 1:1 on every candidate chain.
+\`CHAIN_SELECTION\`, 14-day window, quorum 5%, quadratic power from the pinned ever-held snapshot (25,686 wallets, floor(sqrt(balance))). Every ever-held wallet maps 1:1 on every candidate chain.
 
 ## Fake-token warning
 
@@ -815,8 +825,8 @@ Every $OMNOM token trading today is fake. The old chain is dead (Dogechain netwo
       author_address: MOCK_HOLDERS.whale1.address,
       created_at: relativeNow(-2 * 60 * 60 * 1000),
       updated_at: null,
-      voting_starts_at: relativeNow(-1 * 60 * 60 * 1000),
-      voting_ends_at: relativeNow(13 * 24 * 60 * 60 * 1000),
+      voting_starts_at: CHAIN_ELECTION_OPENS_AT,
+      voting_ends_at: CHAIN_ELECTION_CLOSES_AT,
       quorum_required: 5.0,
       quorum_achieved: null,
       votes_for: 0,
