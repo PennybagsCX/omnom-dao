@@ -383,9 +383,9 @@ export function tallyChainBallot(
   if (!winner) {
     verdictLine = "No ballots cast yet.";
   } else if (quorumMet) {
-    verdictLine = `Quorum met: ${turnoutPercent.toFixed(2)}% of ${quorumRequired}% required — ${winner.label} leads with ${winShare.toFixed(1)}% of voting power.`;
+    verdictLine = `Quorum met: ${turnoutPercent.toFixed(2)}% of ${quorumRequired}% required — ${winner.shortLabel} leads with ${winShare.toFixed(1)}% of voting power.`;
   } else {
-    verdictLine = `Quorum not met: ${turnoutPercent.toFixed(2)}% of ${quorumRequired}% required — ${winner.label} leads with ${winShare.toFixed(1)}% of voting power.`;
+    verdictLine = `Quorum not met: ${turnoutPercent.toFixed(2)}% of ${quorumRequired}% required — ${winner.shortLabel} leads with ${winShare.toFixed(1)}% of voting power.`;
   }
 
   return {
