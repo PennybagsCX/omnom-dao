@@ -22,6 +22,7 @@
     "db:migrate:audit-vote-actions": "tsx scripts/migrate-audit-vote-actions.ts",
     "db:migrate:audit-fallback-intent": "tsx scripts/migrate-audit-fallback-intent.ts",
     "db:migrate:chain-options": "tsx scripts/migrate-chain-options.ts",
+    "db:seed:chain-ballot": "tsx scripts/seed-chain-ballot.ts",
     "db:seed": "tsx scripts/seed-db.ts",
     "seed:referendum": "tsx scripts/seed-referendum.ts",
     "verify:election": "tsx scripts/verify-election.ts",

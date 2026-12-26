@@ -76,7 +76,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     chainId: 1,
     blurb:
       "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\n" +
-      "There is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has also publicly said Dogecoin could be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, is an EVM-compatible side-chain.\n\n" +
+      "There is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has said Dogecoin should be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, is an EVM-compatible side-chain.\n\n" +
       "Risk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
   },
   {
@@ -88,7 +88,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     chainId: 4663,
     blurb:
       "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\n" +
-      "There is a strong Dogecoin tie here too. Robinhood is by far the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\n" +
+      "There is a strong Dogecoin tie here too. Robinhood is the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\n" +
       "Risk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
   },
   {
@@ -116,6 +116,51 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
 
 /** The ballots this module accepts as multi-option choices (legacy values excluded). */
 const LEGACY_CHOICES = new Set(["FOR", "AGAINST", "ABSTAIN"]);
+
+/**
+ * Ballot v4 description — the single source of truth.
+ *
+ * Operator copy pass 2026-12-26 (`t_ae2c4c7d`): the "Not on this ballot (later
+ * topics, voted separately)" block is gone. What replaces it is pertinent to
+ * THIS vote: why only EVM chains are eligible, and where the quorum/fallback
+ * rule comes from.
+ *
+ * FACT CHECK (2026-12-26): the Wave 1 referendum (Nov 2026) ratified the 5%
+ * global default quorum (Q1, EXECUTED as consensus-fallback: 11,050,399 power,
+ * 1.90% of 5%, 19 unique wallets) and the pass threshold (Q2). The 60%
+ * winner-share and 25-unique-wallet numbers are NOT Wave 1's — they are the
+ * ballot-v4 chain-election guardrails (CHAIN_ELECTION_WIN_SHARE_FLOOR /
+ * CHAIN_ELECTION_UNIQUE_VOTER_FLOOR below), adopted as the disclosed
+ * consensus-fallback rule for this election (2026-12-21 D3). State them
+ * separately so the ballot never claims the referendum voted on a number it
+ * never saw. Wave 1 had 19 voters, so "25 unique wallets" cannot be its record.
+ */
+export const BALLOT_V4_DESCRIPTION = `## The question
+
+**Which chain should $OMNOM relaunch on?** One question, five options, one ballot per ever-held wallet.
+
+## Why these five chains
+
+Only EVM-compatible chains are eligible. The snapshot records Ethereum-format addresses (every ever-held $OMNOM wallet), and those addresses map 1:1 onto every option here with no new wallet and no bridge. A non-EVM chain would need a different address format, so it is not on this ballot.
+
+## Quorum and fallback
+
+Both numbers below were fixed before voting opens, and they are not new for this ballot.
+
+The 5% quorum was ratified in the Wave 1 referendum (Nov 2026) as the global default quorum.
+
+The consensus fallback is this election's rule, disclosed in advance: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 60% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.
+
+- Quorum: 5% of participating quadratic power. If quorum is met, the option with the most voting power wins.
+- Below those floors: no mandate, and the question carries to the next ballot.
+
+## Instrument
+
+\`CHAIN_SELECTION\`, 14-day window, quorum 5%, quadratic power from the pinned ever-held snapshot (25,686 wallets, floor(sqrt(balance))).
+
+## Fake-token warning
+
+Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.`;
 
 /**
  * Read the option roster from a proposal's metadata.
