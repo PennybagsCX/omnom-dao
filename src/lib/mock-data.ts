@@ -407,6 +407,21 @@ const governanceVotesSeed: MockGovernanceVoteRow[] = [];
 const quorumStart = torontoNoonToday();
 const quorumEnd = new Date(quorumStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
+// On/after the chain-ballot opening, the quorum demo's rolling "today" start
+// would drift later than the chain ballot's fixed Dec 25 17:00Z start and
+// win the /vote hero by SQL start-DESC ordering, hiding the operator's chain
+// ballot behind a generic proposal. Clamp the demo start to the chain
+// ballot's own start so the documented tie-break (chain ballot wins a tied
+// start) actually applies.
+const CHAIN_ELECTION_OPENS_MS = Date.parse("2026-12-25T17:00:00.000Z");
+const quorumStartEffective =
+  quorumStart.getTime() > CHAIN_ELECTION_OPENS_MS
+    ? new Date(CHAIN_ELECTION_OPENS_MS)
+    : quorumStart;
+const quorumEndEffective = new Date(
+  quorumStartEffective.getTime() + 7 * 24 * 60 * 60 * 1000,
+);
+
 /**
  * Ballot v4 chain-election window (operator order 2026-12-24): opens noon EST
  * Fri Dec 25 2026 (17:00Z), closes noon EST Fri Jan 8 2027 (17:00Z) — the
@@ -566,8 +581,8 @@ function buildSeed(): MockStore {
       author_address: MOCK_HOLDERS.whale1.address,
       created_at: relativeNow(-26 * 60 * 60 * 1000),
       updated_at: null,
-      voting_starts_at: quorumStart.toISOString(),
-      voting_ends_at: quorumEnd.toISOString(),
+      voting_starts_at: quorumStartEffective.toISOString(),
+      voting_ends_at: quorumEndEffective.toISOString(),
       quorum_required: 5.0,
       quorum_achieved: null,
       // Pinned-denominator regression fixture (card t_4c441085): the Oct-20
@@ -892,7 +907,7 @@ Every $OMNOM token trading today is fake. The old chain is dead (Dogechain netwo
     // tallies from votes rows, so the power must live HERE to survive any
     // e2e vote cast on this proposal. Placeholder voter address: no test
     // identity collides with it (unknown holder → SEAHORSE bucket).
-    { id: "vote-quorum-pin-1", proposal_id: P.activeQuorum, voter_address: "0x1111111111111111111111111111111111111111", choice: "FOR", voting_power: 11_050_399, created_at: new Date(quorumStart.getTime() + 60 * 60 * 1000).toISOString(), tx_hash: null },
+    { id: "vote-quorum-pin-1", proposal_id: P.activeQuorum, voter_address: "0x1111111111111111111111111111111111111111", choice: "FOR", voting_power: 11_050_399, created_at: new Date(quorumStartEffective.getTime() + 60 * 60 * 1000).toISOString(), tx_hash: null },
   ];
 
   const comments: MockCommentRow[] = [
