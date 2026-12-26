@@ -339,7 +339,7 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
     live: true,
     chainId: 1,
     blurb:
-      "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\nRisk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
+      "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\nThere is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has also publicly said Dogecoin could be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, is an EVM-compatible side-chain.\n\nRisk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
   },
   {
     value: "robinhood",
@@ -348,7 +348,7 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
     live: true,
     chainId: 4663,
     blurb:
-      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\nRisk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
+      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\nThere is a strong Dogecoin tie here too. Robinhood is by far the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\nRisk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
   },
   {
     value: "base",
@@ -408,12 +408,12 @@ const quorumStart = torontoNoonToday();
 const quorumEnd = new Date(quorumStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
 // On/after the chain-ballot opening, the quorum demo's rolling "today" start
-// would drift later than the chain ballot's fixed Dec 25 17:00Z start and
+// would drift later than the chain ballot's fixed Dec 26 17:00Z start and
 // win the /vote hero by SQL start-DESC ordering, hiding the operator's chain
 // ballot behind a generic proposal. Clamp the demo start to the chain
 // ballot's own start so the documented tie-break (chain ballot wins a tied
 // start) actually applies.
-const CHAIN_ELECTION_OPENS_MS = Date.parse("2026-12-25T17:00:00.000Z");
+const CHAIN_ELECTION_OPENS_MS = Date.parse("2026-12-26T17:00:00.000Z");
 const quorumStartEffective =
   quorumStart.getTime() > CHAIN_ELECTION_OPENS_MS
     ? new Date(CHAIN_ELECTION_OPENS_MS)
@@ -424,13 +424,13 @@ const quorumEndEffective = new Date(
 
 /**
  * Ballot v4 chain-election window (operator order 2026-12-24): opens noon EST
- * Fri Dec 25 2026 (17:00Z), closes noon EST Fri Jan 8 2027 (17:00Z) — the
+ * Sat Dec 26 2026 (17:00Z), closes noon EST Sat Jan 9 2027 (17:00Z) — the
  * 14-day CHAIN_SELECTION window (336h). Fixed dates, not relative to boot:
  * the review build has to render the same open/close the real ballot will
  * carry when the operator approves it at noon EST.
  */
-const CHAIN_ELECTION_OPENS_AT = "2026-12-25T17:00:00.000Z";
-const CHAIN_ELECTION_CLOSES_AT = "2027-01-08T17:00:00.000Z";
+const CHAIN_ELECTION_OPENS_AT = "2026-12-26T17:00:00.000Z";
+const CHAIN_ELECTION_CLOSES_AT = "2027-01-09T17:00:00.000Z";
 
 /**
  * The mock election mirrors the REAL closed FGE (window + outcome per
@@ -822,11 +822,11 @@ function buildSeed(): MockStore {
 
 **Which chain should $OMNOM relaunch on?** — one question, five options, one ballot per ever-held wallet.
 
-## Not on this ballot (later topics, voted separately)
+## Why these five chains
 
-- the claim balance (peak vs latest)
-- the LP seed (1000 DOGE + 5% supply, 70/5/5/15/5 split, lock/vest)
-- the pinned snapshot block (59,922,100): it is a stated fact, not something to vote on
+Only EVM-compatible chains are on this ballot. The snapshot captures Ethereum-format addresses (every ever-held $OMNOM wallet) and those map 1:1 onto every option here with no new wallet; a non-EVM chain would need a bridge or a new address format, so it was not eligible.
+
+The 5% quorum and the consensus fallback used on this ballot were ratified in the Wave 1 referendum (Nov 2026): the most-voted option is adopted as the community's working consensus when it holds at least 60% of the voting power cast and at least 25 unique wallets voted.
 
 ## Instrument
 

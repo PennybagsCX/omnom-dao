@@ -76,6 +76,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     chainId: 1,
     blurb:
       "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\n" +
+      "There is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has also publicly said Dogecoin could be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, is an EVM-compatible side-chain.\n\n" +
       "Risk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
   },
   {
@@ -87,6 +88,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     chainId: 4663,
     blurb:
       "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\n" +
+      "There is a strong Dogecoin tie here too. Robinhood is by far the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\n" +
       "Risk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
   },
   {

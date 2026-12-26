@@ -189,7 +189,9 @@ export function ChainBallotCards({ proposalId, proposal, chainResult: fallback, 
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-text-dim">{option.order}</span>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold font-mono text-sm font-bold text-gold-foreground">
+                          {option.order}
+                        </span>
                         <h3
                           className={cn(
                             "text-base font-semibold leading-snug",
