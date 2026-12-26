@@ -24,6 +24,7 @@
     "db:migrate:chain-options": "tsx scripts/migrate-chain-options.ts",
     "db:seed:chain-ballot": "tsx scripts/seed-chain-ballot.ts",
     "db:seed:689-ballot": "tsx scripts/seed-689-ballot.ts",
+    "db:seed:689-ballot-b": "tsx scripts/seed-689-ballot-b.ts",
     "db:seed": "tsx scripts/seed-db.ts",
     "seed:referendum": "tsx scripts/seed-referendum.ts",
     "verify:election": "tsx scripts/verify-election.ts",
