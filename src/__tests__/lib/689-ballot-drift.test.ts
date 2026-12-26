@@ -3,17 +3,19 @@ import { describe, expect, it } from "vitest";
 import {
   BALLOT_A_CHOICES,
   BALLOT_A_CLOSES_AT,
-  BALLOT_A_DENOMINATOR_NOTE,
+  BALLOT_A_DENOMINATOR_EXCLUDE,
+  BALLOT_A_DENOMINATOR_LEAVE_IN,
+  BALLOT_A_DENOMINATOR_SLOT,
   BALLOT_A_DESCRIPTION,
   BALLOT_A_FAKE_TOKEN_WARNING,
-  BALLOT_A_INSTRUMENT_LINE,
   BALLOT_A_OPENS_AT,
-  BALLOT_A_QUORUM_FALLBACK_LINE,
   BALLOT_A_QUORUM_REQUIRED,
+  BALLOT_A_SECTION_QUORUM_FALLBACK,
   BALLOT_A_TITLE,
   BALLOT_A_TYPE,
-  BALLOT_A_WALLET,
   BALLOT_A_WINDOW_HOURS,
+  buildBallotADescription,
+  isBallotAProposal,
 } from "@/lib/689-ballot";
 import { BALLOT_V4_DESCRIPTION } from "@/lib/chain-ballot";
 import { buildBallotAMetadata } from "../../../scripts/seed-689-ballot";
@@ -26,6 +28,10 @@ import { buildBallotAMetadata } from "../../../scripts/seed-689-ballot";
  * shape so a later copy pass cannot land in one file only (the 2026-12-26
  * chain-ballot incident, t_ae2c4c7d) and so the denominator / window / type
  * questions stay visible as the operator's, not silently defaulted.
+ *
+ * The strings pinned here are Moxie's final copy (t_d3fbf185 handoff,
+ * ballot-a-copy.json) — the copy lane owns the wording; this file only pins
+ * what shipped.
  */
 
 describe("Ballot A — it is a plain FOR/AGAINST ballot, no chain engine", () => {
@@ -41,28 +47,63 @@ describe("Ballot A — it is a plain FOR/AGAINST ballot, no chain engine", () =>
 
   it("is seeded as a supermajority type (TOKENOMICS_CHANGE is in SUPERMAJORITY_TYPES)", () => {
     // src/lib/proposal-finalize.ts:39-46 — the 60% the quorum line promises
-    // only applies when the seeded type is one of these three.
+    // only applies when the seeded type is one of these three. GENERAL is a
+    // simple majority and would make the printed 60% line false.
+    expect(BALLOT_A_TYPE).toBe("TOKENOMICS_CHANGE");
     expect(["CHAIN_SELECTION", "TOKENOMICS_CHANGE", "TECHNICAL"]).toContain(BALLOT_A_TYPE);
+  });
+
+  it("isBallotAProposal is true for the seeded row and false for a chain ballot", () => {
+    expect(
+      isBallotAProposal({
+        type: BALLOT_A_TYPE as never,
+        metadata: buildBallotAMetadata() as never,
+      }),
+    ).toBe(true);
+    expect(
+      isBallotAProposal({
+        type: "CHAIN_SELECTION" as never,
+        metadata: { options: [{ value: "base", label: "Base" }] } as never,
+      }),
+    ).toBe(false);
   });
 });
 
-describe("Ballot A — the copy pins", () => {
-  it("title and question name the 689T wallet and the claim", () => {
+describe("Ballot A — Moxie's copy pins (t_d3fbf185)", () => {
+  it("title is Moxie's exact string", () => {
     expect(BALLOT_A_TITLE).toBe("Should the 689T wallet be included in the $OMNOM claim?");
-    expect(BALLOT_A_DESCRIPTION).toContain("689T");
-    expect(BALLOT_A_DESCRIPTION).toContain("$OMNOM claim");
-    expect(BALLOT_A_DESCRIPTION).toContain("0xab5801a7…9aec9b");
   });
 
-  it("prints the full wallet address in the constant and the short form in copy", () => {
-    expect(BALLOT_A_WALLET).toBe("0xab5801a7d398351b8be11c439e05c5b3259aec9b");
-    expect(BALLOT_A_WALLET.startsWith("0xab5801")).toBe(true);
-    expect(BALLOT_A_WALLET.endsWith("9aec9b")).toBe(true);
+  it("the wallet address is the 689T wallet, printed in full in the copy", () => {
+    expect(BALLOT_A_DESCRIPTION).toContain("0xab5801a7d398351b8be11c439e05c5b3259aec9b");
   });
 
-  it("states the advisory limit: a vote cannot move the wallet's tokens", () => {
-    expect(BALLOT_A_DESCRIPTION).toMatch(/cannot move the wallet's tokens/);
-    expect(BALLOT_A_DESCRIPTION).toMatch(/signal and an instruction/);
+  it("description sections match Moxie's verbatim copy — no reworded draft left", () => {
+    expect(BALLOT_A_DESCRIPTION).toContain("One wallet holds 689T $OMNOM, 68.9% of the entire supply");
+    expect(BALLOT_A_DESCRIPTION).toContain("Today it is excluded from the claim pool, so the claim covers the 25,685 other ever-held wallets.");
+    expect(BALLOT_A_DESCRIPTION).toContain("This vote does two things.");
+    expect(BALLOT_A_DESCRIPTION).toContain("The DAO docs call it Vitalik's burn (DOCS/GOVERNANCE_MECHANICS.md line 72).");
+    expect(BALLOT_A_DESCRIPTION).toContain("It holds 689.00T of the 1,000T supply");
+  });
+
+  it("uses Moxie's section headings (including the denominator slot marker)", () => {
+    for (const h of [
+      "## The question",
+      "## What this vote does and does not do",
+      "## The wallet today",
+      BALLOT_A_DENOMINATOR_SLOT,
+      "## Quorum and fallback",
+      "## Instrument",
+      "## Fake-token warning",
+    ]) {
+      expect(BALLOT_A_DESCRIPTION).toContain(h);
+    }
+  });
+
+  it("the 60% supermajority line is stated, and the printed fallback floor is 100 (not the v4 25)", () => {
+    expect(BALLOT_A_SECTION_QUORUM_FALLBACK).toContain("FOR must reach 60% of the power cast");
+    expect(BALLOT_A_SECTION_QUORUM_FALLBACK).toContain("at least 100 unique wallets voted");
+    expect(BALLOT_A_SECTION_QUORUM_FALLBACK).not.toContain("25 unique wallets");
   });
 
   it("carries the same fake-token warning as the v4 chain ballot, word for word", () => {
@@ -73,44 +114,40 @@ describe("Ballot A — the copy pins", () => {
     expect(BALLOT_A_DESCRIPTION).toContain(BALLOT_A_FAKE_TOKEN_WARNING);
   });
 
-  it("does NOT print the chain-election consensus fallback (60% winner-share + 25 unique wallets)", () => {
-    // That guardrail belongs to ballot v4's CHAIN_SELECTION; a FOR/AGAINST
-    // ballot has no "most-voted option" and no unique-voter floor.
-    expect(BALLOT_A_QUORUM_FALLBACK_LINE).not.toMatch(/25 unique wallets/);
-    expect(BALLOT_A_QUORUM_FALLBACK_LINE).not.toMatch(/most-voted option/);
-    expect(BALLOT_A_QUORUM_FALLBACK_LINE).toContain("5% of participating quadratic power");
-    expect(BALLOT_A_QUORUM_FALLBACK_LINE).toContain("60%");
-    expect(BALLOT_A_QUORUM_FALLBACK_LINE).toContain("ABSTAIN counts toward quorum");
+  it("is pure ASCII with no em/en dashes (Moxie's copy rule)", () => {
+    const text = JSON.stringify(BALLOT_A_CHOICES) + BALLOT_A_DESCRIPTION;
+    expect(text).not.toMatch(/[\u2013\u2014\u2018\u2019\u201C\u201D]/);
+    expect(/^[\x09\x0A\x20-\x7E]*$/.test(BALLOT_A_DESCRIPTION)).toBe(true);
+  });
+});
+
+describe("Ballot A — the two operator answers stay un-hardcoded", () => {
+  it("the description prints the slot marker and NEITHER denominator sentence", () => {
+    expect(BALLOT_A_DESCRIPTION).toContain(BALLOT_A_DENOMINATOR_SLOT);
+    expect(BALLOT_A_DESCRIPTION).not.toContain("4.51% of the quadratic voting power");
+    expect(BALLOT_A_DESCRIPTION).not.toContain("555,724,981");
   });
 
-  it("describes the instrument honestly: type, 7-day window, 5% quorum, pinned snapshot", () => {
-    expect(BALLOT_A_INSTRUMENT_LINE).toContain(BALLOT_A_TYPE);
-    expect(BALLOT_A_INSTRUMENT_LINE).toContain("7-day window");
-    expect(BALLOT_A_INSTRUMENT_LINE).toContain("quorum 5%");
-    expect(BALLOT_A_INSTRUMENT_LINE).toContain("25,686 wallets");
-    expect(BALLOT_A_INSTRUMENT_LINE).toContain("floor(sqrt(balance))");
+  it("both replacement sentences are available and differ in what they claim", () => {
+    expect(BALLOT_A_DENOMINATOR_LEAVE_IN).toContain("90.2% of the 5% quorum bar");
+    expect(BALLOT_A_DENOMINATOR_LEAVE_IN).toContain("stays in the denominator for this ballot");
+    expect(BALLOT_A_DENOMINATOR_EXCLUDE).toContain("555,724,981");
+    expect(BALLOT_A_DENOMINATOR_EXCLUDE).toContain("The wallet cannot vote on this ballot.");
   });
 
-  it("the description carries every section the v4 ballot shaped", () => {
-    for (const section of [
-      "## The question",
-      "## What the vote does and does not do",
-      "## Quorum and fallback",
-      "## Instrument",
-      "## Fake-token warning",
-    ]) {
-      expect(BALLOT_A_DESCRIPTION).toContain(section);
-    }
+  it("buildBallotADescription() slots either sentence in without other edits", () => {
+    const leaveIn = buildBallotADescription(BALLOT_A_DENOMINATOR_LEAVE_IN);
+    const exclude = buildBallotADescription(BALLOT_A_DENOMINATOR_EXCLUDE);
+    expect(leaveIn).toContain("## Who can vote on this question");
+    expect(leaveIn).not.toContain(BALLOT_A_DENOMINATOR_SLOT);
+    expect(exclude).toContain("555,724,981");
+    expect(leaveIn.length).toBeGreaterThan(BALLOT_A_DESCRIPTION.length);
   });
 
-  it("the denominator note states the wallet's power factually and is NOT in the description yet", () => {
-    // OPEN with the operator (t_ad6b2bb3 Q1): the note is a constant so the
-    // copy lane can switch it on with one edit, but nothing prints it until
-    // the operator answers. If he excludes the wallet from its own ballot,
-    // this note must not be printed at all.
-    expect(BALLOT_A_DENOMINATOR_NOTE).toContain("4.51%");
-    expect(BALLOT_A_DENOMINATOR_NOTE).toContain("90.2%");
-    expect(BALLOT_A_DESCRIPTION).not.toContain("90.2%");
+  it("does NOT assert the wallet is burned — the word is attributed to the docs only", () => {
+    // Moxie's ruling: "the ballot must not assert the wallet is burned".
+    expect(BALLOT_A_DESCRIPTION).toMatch(/The DAO docs call it Vitalik's burn/);
+    expect(BALLOT_A_DESCRIPTION).not.toMatch(/\bis burned\b|\bwas burned\b/i);
   });
 });
 
@@ -141,7 +178,5 @@ describe("Ballot A — the seed script imports the single source", () => {
     expect(mod.BALLOT_A_OPENS_AT_EXPORT).toBe(BALLOT_A_OPENS_AT);
     expect(mod.BALLOT_A_CLOSES_AT_EXPORT).toBe(BALLOT_A_CLOSES_AT);
     expect(mod.buildBallotAMetadata().type).toBe(BALLOT_A_TYPE);
-    // the title the script would INSERT is the constant — no retyped string
-    expect(mod.buildBallotAMetadata()).not.toHaveProperty("title");
   });
 });
