@@ -17,6 +17,7 @@ import {
 import { ClassBreakdownCard } from "@/components/shared/class-breakdown";
 import { FinalizedProposalRow } from "@/components/results/finalized-proposal-row";
 import { ReferendumProgressToast } from "@/components/vote/referendum-progress-toast";
+import { ReferendumQuestionPickerLive } from "@/components/vote/referendum-question-picker-live";
 import { Markdown } from "@/components/shared/markdown";
 import { ProposalStatusBadge } from "@/components/shared/proposal-status-badge";
 import {
@@ -758,6 +759,20 @@ async function ReferendumHub({
         className="mt-5"
       />
 
+      {/* Question picker — the scroll-snap strip (Open UI ref 1946922286).
+          Three ballots live on one page and voters can finish one and never
+          scroll to the rest; the strip names every question, shows which the
+          wallet has already voted, and jumps to the anchored section. */}
+      {referendum.proposals.length > 1 && (
+        <ReferendumQuestionPickerLive
+          className="mt-8"
+          questions={referendum.proposals.map((p) => ({
+            id: p.id,
+            title: referendumQuestionLabel(p.title),
+          }))}
+        />
+      )}
+
       {/* One section per question — same rhythm as the single-vote layout:
           body, ballot, results. Discussion + reactions live one click away on
           each question's full page. */}
@@ -769,7 +784,11 @@ async function ReferendumHub({
             </div>
             <h2
               id={`ref-q-${p.id}`}
-              className="mt-1 text-xl font-bold text-foreground"
+              // Focus target for the question picker's scrollIntoView: the
+              // heading is not in the tab order normally, so give it a
+              // programmatic focus spot without adding a tab stop.
+              tabIndex={-1}
+              className="mt-1 scroll-mt-24 text-xl font-bold text-foreground focus-visible:outline-none"
             >
               <Link
                 href={`/proposals/${p.id}`}
