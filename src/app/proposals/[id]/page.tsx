@@ -139,11 +139,24 @@ export default function ProposalDetailPage() {
   // Proposals that opened a voting window get the full results treatment
   // (power-based results + "Who has voted" breakdown), active or closed —
   // matching /vote and /governance-vote. Drafts/pending never voted.
-  const hasVotingWindow = proposal.votingStartsAt !== null || totalVotes > 0;
+  // A chain ballot has no FOR/AGAINST votes (the votes table holds option
+  // values), so it must be treated as having a window regardless — otherwise
+  // the whole results block (tally, quorum, who-has-voted) never renders.
+  const hasVotingWindow =
+    chainBallot || proposal.votingStartsAt !== null || totalVotes > 0;
   // Quorum achieved = total voted power / total quadratic power (%) — computed
   // server-side at finalize and recorded on the proposal. We fall back to 0
   // until the proposal's recorded quorum fields are available.
-  const quorumAchieved = proposal.quorumAchieved ?? 0;
+  //
+  // A LIVE chain ballot has no finalized quorumAchieved (that field is only
+  // written at finalize), so for an open election the achieved value is the
+  // chain tally's own turnout — otherwise the page shows "0.0%" next to a
+  // tally that says 2.70%, and every other vote-derived number on the page
+  // stays at zero.
+  const chainResult = data.chainResult;
+  const quorumAchieved = chainBallot
+    ? (chainResult?.turnoutPercent ?? 0)
+    : (proposal.quorumAchieved ?? 0);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
@@ -274,8 +287,8 @@ export default function ProposalDetailPage() {
                 <Param
                   label="Quorum reached"
                   value={
-                    proposal.quorumAchieved != null
-                      ? `${proposal.quorumAchieved.toFixed(1)}%`
+                    chainBallot || proposal.quorumAchieved != null
+                      ? `${quorumAchieved.toFixed(2)}%`
                       : "—"
                   }
                 />
@@ -285,7 +298,10 @@ export default function ProposalDetailPage() {
                     proposal.votingEndsAt ? formatDateTime(proposal.votingEndsAt) : "—"
                   }
                 />
-                <Param label="Total votes" value={voterCount.toLocaleString()} />
+                <Param
+                  label={chainBallot ? "Wallets voted" : "Total votes"}
+                  value={voterCount.toLocaleString()}
+                />
               </dl>
             </CardContent>
           </Card>
@@ -338,33 +354,54 @@ export default function ProposalDetailPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <VoteBar
-                votesFor={votes.totalFor}
-                votesAgainst={votes.totalAgainst}
-                votesAbstain={votes.totalAbstain}
-              />
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <VoteStat
-                  label="For"
-                  value={votes.totalFor}
-                  color="text-emerald-400"
+              {chainBallot ? (
+                chainResult && (
+                  <div className="grid grid-cols-2 gap-3 text-center">
+                    <VoteStat
+                      label="Voting power voted"
+                      value={chainResult.totalPower}
+                      color="text-gold"
+                    />
+                    <VoteStat
+                      label="Wallets voted"
+                      value={chainResult.uniqueVoters}
+                      color="text-gold"
+                    />
+                  </div>
+                )
+              ) : (
+                <>
+                  <VoteBar
+                    votesFor={votes.totalFor}
+                    votesAgainst={votes.totalAgainst}
+                    votesAbstain={votes.totalAbstain}
+                  />
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    <VoteStat
+                      label="For"
+                      value={votes.totalFor}
+                      color="text-emerald-400"
+                    />
+                    <VoteStat
+                      label="Against"
+                      value={votes.totalAgainst}
+                      color="text-rose-400"
+                    />
+                    <VoteStat
+                      label="Abstain"
+                      value={votes.totalAbstain}
+                      color="text-slate-400"
+                    />
+                  </div>
+                </>
+              )}
+              {!chainBallot && (
+                <QuorumProgress
+                  achieved={quorumAchieved}
+                  required={proposal.quorumRequired}
                 />
-                <VoteStat
-                  label="Against"
-                  value={votes.totalAgainst}
-                  color="text-rose-400"
-                />
-                <VoteStat
-                  label="Abstain"
-                  value={votes.totalAbstain}
-                  color="text-slate-400"
-                />
-              </div>
-              <QuorumProgress
-                achieved={quorumAchieved}
-                required={proposal.quorumRequired}
-              />
-              {totalVotes === 0 && (
+              )}
+              {!chainBallot && totalVotes === 0 && (
                 <p className="text-center text-xs text-text-dim">
                   No votes cast yet. Be the first to vote.
                 </p>

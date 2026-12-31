@@ -144,12 +144,20 @@ export async function GET(
     // NULL until the first ballot, which the detail page renders as "0.00% / N%".
     // Compute from the tallies + snapshot denominator (mirrors the /vote page);
     // on any failure keep the stored value. Closed proposals keep the stored value.
+    //
+    // A chain ballot has no FOR/AGAINST/ABSTAIN rows (votes.choice holds the
+    // option value), so the legacy sum is always 0 — the live quorum must come
+    // from the chain tally's own turnout instead.
     if (proposal.status === ProposalStatus.ACTIVE) {
       try {
-        const totalPower = await totalQuadraticPower();
-        if (totalPower > 0) {
-          const votedPower = totalFor + totalAgainst + totalAbstain;
-          proposal.quorumAchieved = (votedPower / totalPower) * 100;
+        if (chainResult) {
+          proposal.quorumAchieved = chainResult.turnoutPercent;
+        } else {
+          const totalPower = await totalQuadraticPower();
+          if (totalPower > 0) {
+            const votedPower = totalFor + totalAgainst + totalAbstain;
+            proposal.quorumAchieved = (votedPower / totalPower) * 100;
+          }
         }
       } catch (err) {
         console.error("[api/proposals/[id]] live quorum compute failed:", err);

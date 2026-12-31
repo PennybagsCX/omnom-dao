@@ -9,6 +9,7 @@ import { HolderBadge } from "@/components/shared/holder-badge";
 import { ProposalStatusBadge } from "@/components/shared/proposal-status-badge";
 import { ProposalTypeBadge } from "@/components/shared/proposal-type-badge";
 import { VoteBar } from "@/components/shared/vote-bar";
+import { isChainBallot } from "@/lib/chain-ballot";
 import { EmojiReactionsBar } from "@/components/shared/emoji-reactions/emoji-reactions-bar";
 import { shortenAddress, timeAgo } from "@/lib/utils";
 import { stripMarkdown } from "@/lib/text";
@@ -76,7 +77,7 @@ export const ProposalCard = memo(function ProposalCard({
             {stripMarkdown(proposal.description)}
           </p>
 
-          {!hideVoteBar && (
+          {!hideVoteBar && !isChainBallot(proposal) && (
             <VoteBar
               votesFor={proposal.votesFor}
               votesAgainst={proposal.votesAgainst}
