@@ -356,11 +356,17 @@ export default function ProposalDetailPage() {
             <CardContent className="space-y-4">
               {chainBallot ? (
                 chainResult && (
+                  /* Headline figures only. The per-option tally, the quorum
+                     zone and the wallet floor live in ChainBallotResults right
+                     below — this strip must not restate them. Power voted and
+                     wallets voted stay because "how much turned out" is the
+                     question a reader asks before the detail. */
                   <div className="grid grid-cols-2 gap-3 text-center">
                     <VoteStat
                       label="Voting power voted"
                       value={chainResult.totalPower}
                       color="text-gold"
+                      sub={`${chainResult.turnoutPercent.toFixed(2)}% of all power`}
                     />
                     <VoteStat
                       label="Wallets voted"
@@ -491,13 +497,25 @@ function Param({ label, value }: { label: string; value: string }) {
   );
 }
 
-function VoteStat({ label, value, color }: { label: string; value: number; color: string }) {
+function VoteStat({
+  label,
+  value,
+  color,
+  sub,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  /** Optional qualifier under the label — the denominator a bare total lacks. */
+  sub?: string;
+}) {
   return (
     <div className="rounded-lg border border-border bg-bg-elevated/50 p-3">
-      <div className={`text-lg font-bold ${color}`}>
+      <div className={`text-lg font-bold tabular-nums ${color}`}>
         {value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
       </div>
       <div className="text-xs text-text-dim">{label}</div>
+      {sub ? <div className="mt-0.5 text-[11px] tabular-nums text-text-dim">{sub}</div> : null}
     </div>
   );
 }
