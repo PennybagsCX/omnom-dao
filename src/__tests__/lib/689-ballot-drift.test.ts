@@ -135,6 +135,19 @@ describe("Ballot A — the two operator answers stay un-hardcoded", () => {
     expect(BALLOT_A_DENOMINATOR_EXCLUDE).toContain("The wallet cannot vote on this ballot.");
   });
 
+  it("the leave-in gap figure is the difference of the two numbers it prints (2,849,880.5, not 3,138,881)", () => {
+    // The sentence prints the quorum bar and the wallet power, then states the gap.
+    // 29,098,689.5 (5% of 581,973,790) - 26,248,809 = 2,849,880.5.
+    // A past copy read 3,138,881, which implies a bar of 29,387,690 (5.05% of total).
+    expect(BALLOT_A_DENOMINATOR_LEAVE_IN).toContain("2,849,880.5 more power");
+    expect(BALLOT_A_DENOMINATOR_LEAVE_IN).not.toContain("3,138,881");
+    const bar = 581_973_790 * 0.05;
+    const wallet = 26_248_809;
+    expect((bar - wallet).toFixed(1)).toBe("2849880.5");
+    expect(bar.toFixed(1)).toBe("29098689.5");
+    expect(BALLOT_A_DENOMINATOR_LEAVE_IN).toContain(wallet.toLocaleString("en-US"));
+  });
+
   it("buildBallotADescription() slots either sentence in without other edits", () => {
     const leaveIn = buildBallotADescription(BALLOT_A_DENOMINATOR_LEAVE_IN);
     const exclude = buildBallotADescription(BALLOT_A_DENOMINATOR_EXCLUDE);
