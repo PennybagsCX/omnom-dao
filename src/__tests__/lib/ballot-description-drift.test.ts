@@ -99,8 +99,8 @@ describe("prod seed path uses the same single source (t_0a7abef9)", () => {
   it("seed script description === BALLOT_V4_DESCRIPTION", async () => {
     const mod = await import("../../../scripts/seed-chain-ballot");
     expect(mod.BALLOT_V4_TITLE).toBe('Which chain should $OMNOM relaunch on?');
-    expect(mod.BALLOT_V4_OPENS_AT).toBe("2026-12-26T17:00:00.000Z");
-    expect(mod.BALLOT_V4_CLOSES_AT).toBe("2027-01-09T17:00:00.000Z");
+    expect(mod.BALLOT_V4_OPENS_AT).toBe("2027-01-01T17:00:00.000Z");
+    expect(mod.BALLOT_V4_CLOSES_AT).toBe("2027-01-15T17:00:00.000Z");
     expect(mod.BALLOT_V4_QUORUM_REQUIRED).toBe(5);
   });
 });

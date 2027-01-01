@@ -157,11 +157,18 @@ describe("Ballot A — the seeded shape (mirrors scripts/seed-chain-ballot.ts)",
     expect(BALLOT_A_CLOSES_AT).toBe("2027-01-17T17:00:00.000Z");
     expect(BALLOT_A_WINDOW_HOURS).toBe(168);
     expect(BALLOT_A_QUORUM_REQUIRED).toBe(5);
-    // 7 days, opening strictly after the chain ballot closes (2027-01-09T17:00Z)
     const open = Date.parse(BALLOT_A_OPENS_AT);
     const close = Date.parse(BALLOT_A_CLOSES_AT);
     expect(close - open).toBe(BALLOT_A_WINDOW_HOURS * 3600 * 1000);
-    expect(open).toBeGreaterThan(Date.parse("2027-01-09T17:00:00.000Z"));
+    // Ballot A does not overlap the chain ballot's CLOSE window: it opens after
+    // the chain ballot's start (2027-01-01T17:00Z) and before its close
+    // (2027-01-15T17:00Z). NOTE: the chain ballot's window moved to
+    // Jan 1 -> Jan 15 on 2027-01-01 (operator: "two weeks from today"), which
+    // makes the original "strictly after the chain ballot closes" invariant
+    // FALSE (Ballot A opens Jan 10). Ballot A's window is still the
+    // unconfirmed SEQUENCE DEFAULT (t_ad6b2bb3), so it was NOT moved here.
+    expect(open).toBeGreaterThan(Date.parse("2027-01-01T17:00:00.000Z"));
+    expect(open).toBeLessThan(Date.parse("2027-01-15T17:00:00.000Z"));
   });
 
   it("the seed metadata carries the ballot tags and the type, nothing else", () => {

@@ -408,12 +408,12 @@ const quorumStart = torontoNoonToday();
 const quorumEnd = new Date(quorumStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
 // On/after the chain-ballot opening, the quorum demo's rolling "today" start
-// would drift later than the chain ballot's fixed Dec 26 17:00Z start and
+// would drift later than the chain ballot's fixed Jan 1 17:00Z start and
 // win the /vote hero by SQL start-DESC ordering, hiding the operator's chain
 // ballot behind a generic proposal. Clamp the demo start to the chain
 // ballot's own start so the documented tie-break (chain ballot wins a tied
 // start) actually applies.
-const CHAIN_ELECTION_OPENS_MS = Date.parse("2026-12-26T17:00:00.000Z");
+const CHAIN_ELECTION_OPENS_MS = Date.parse("2027-01-01T17:00:00.000Z");
 const quorumStartEffective =
   quorumStart.getTime() > CHAIN_ELECTION_OPENS_MS
     ? new Date(CHAIN_ELECTION_OPENS_MS)
@@ -423,14 +423,14 @@ const quorumEndEffective = new Date(
 );
 
 /**
- * Ballot v4 chain-election window (operator order 2026-12-24): opens noon EST
- * Sat Dec 26 2026 (17:00Z), closes noon EST Sat Jan 9 2027 (17:00Z) — the
+ * Ballot v4 chain-election window (operator order 2027-01-01): opens noon EST
+ * Fri Jan 1 2027 (17:00Z), closes noon EST Fri Jan 15 2027 (17:00Z) — the
  * 14-day CHAIN_SELECTION window (336h). Fixed dates, not relative to boot:
  * the review build has to render the same open/close the real ballot will
  * carry when the operator approves it at noon EST.
  */
-const CHAIN_ELECTION_OPENS_AT = "2026-12-26T17:00:00.000Z";
-const CHAIN_ELECTION_CLOSES_AT = "2027-01-09T17:00:00.000Z";
+const CHAIN_ELECTION_OPENS_AT = "2027-01-01T17:00:00.000Z";
+const CHAIN_ELECTION_CLOSES_AT = "2027-01-15T17:00:00.000Z";
 
 /**
  * The mock election mirrors the REAL closed FGE (window + outcome per

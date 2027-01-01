@@ -17,8 +17,9 @@
  * SAFETY — this is a WRITE to prod. Three rules:
  *   1. It refuses to write unless `--write` is passed (dry run by default).
  *   2. It is idempotent: if a proposal with this exact title exists it stops.
- *   3. The window is OWNED BY THIS SCRIPT (operator 2026-12-26): opens
- *      2026-12-26T17:00:00.000Z, closes 2027-01-09T17:00:00.000Z (14 days).
+ *   3. The window is OWNED BY THIS SCRIPT (operator 2027-01-01): opens
+ *      2027-01-01T17:00:00.000Z, closes 2027-01-15T17:00:00.000Z (14 days).
+ *      "the vote is gonna start today at noon, and it will be for two weeks"
  *
  * Run:
  *   node --env-file=.env.local ./node_modules/.bin/tsx scripts/seed-chain-ballot.ts          # dry run
@@ -33,9 +34,9 @@ import {
 
 export const BALLOT_V4_TITLE = "Which chain should $OMNOM relaunch on?";
 
-/** Operator window (2026-12-26): 14 days, noon EST open/close. */
-export const BALLOT_V4_OPENS_AT = "2026-12-26T17:00:00.000Z";
-export const BALLOT_V4_CLOSES_AT = "2027-01-09T17:00:00.000Z";
+/** Operator window (2027-01-01): 14 days, noon EST open/close. */
+export const BALLOT_V4_OPENS_AT = "2027-01-01T17:00:00.000Z";
+export const BALLOT_V4_CLOSES_AT = "2027-01-15T17:00:00.000Z";
 
 /** Quorum override carried on the ballot row (D3: the 5% headline quorum). */
 export const BALLOT_V4_QUORUM_REQUIRED = 5;
