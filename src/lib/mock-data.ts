@@ -330,7 +330,7 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
     live: false,
     chainId: 1122005,
     blurb:
-      "NOT LIVE TODAY, BUT IMMINENT. DogeOS mainnet has not launched yet, and it could launch any day now or within the coming weeks. Until then only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC and no explorer.\n\nChoosing this means the relaunch waits for DogeOS mainnet, then deploys there. It is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\nRisk to know: the wait depends on a launch that has not happened yet, nothing is deployed until then, and the testnet could change before mainnet.",
+      "NOT LIVE TODAY, BUT IMMINENT. DogeOS mainnet has not launched yet, and it could launch any day now or within the coming weeks. Until then only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC and no explorer.\n\nChoosing this means the relaunch waits for DogeOS mainnet, then deploys there. It is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\nIt is also the upside play: getting in on a fresh new chain while the hype is still building, with a token whose price is directly correlated to $DOGE, and the natural next step from Dogechain now on zkEVM tech.\n\nRisk to know: the wait depends on a launch that has not happened yet, nothing is deployed until then, and the testnet could change before mainnet.",
   },
   {
     value: "ethereum",
