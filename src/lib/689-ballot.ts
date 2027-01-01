@@ -111,7 +111,7 @@ export const BALLOT_A_DENOMINATOR_SLOT = "__DENOMINATOR_SECTION__";
 /** Leave-it-in sentence (Moxie copy verbatim) — only if t_ad6b2bb3 records "leave in". */
 export const BALLOT_A_DENOMINATOR_LEAVE_IN =
   "## Who can vote on this question\n\n" +
-  "One wallet holds 4.51% of the quadratic voting power, the largest single voter in the snapshot, and 90.2% of the 5% quorum bar (26,248,809 of 29,098,690 power). It stays in the denominator for this ballot, so it can vote on its own question. It needs 3,138,881 more power from other wallets to pass quorum alone, and a 60% supermajority still needs most of the power cast from other voters.";
+  "One wallet holds 4.51% of the quadratic voting power, the largest single voter in the snapshot, and 90.2% of the 5% quorum bar (26,248,809 of 29,098,690 power). It stays in the denominator for this ballot, so it can vote on its own question. It needs 2,849,880.5 more power from other wallets to pass quorum alone, and a 60% supermajority still needs most of the power cast from other voters.";
 
 /** Exclude-it sentence (Moxie copy verbatim) — only if t_ad6b2bb3 records "exclude". */
 export const BALLOT_A_DENOMINATOR_EXCLUDE =
