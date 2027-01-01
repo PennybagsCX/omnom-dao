@@ -30,7 +30,7 @@ import { useQueryClient } from "@tanstack/react-query";
 /**
  * Multi-option chain ballot UI (ballot v4, 2026-12-24).
  *
- * One card per option — ordered by the ballot (DogeOS #1 → No relaunch #5) —
+ * One card per option — ordered by the ballot (DogeOS #1 → Base #4) —
  * with the exact label and neutral blurb from the DAO copy doc, the live share
  * of voting power, and click-to-vote. Reuses the same detail query + vote
  * mutations as the FOR/AGAINST ballots, so a cast from /vote or the proposal

@@ -117,7 +117,7 @@ export const BALLOT_B_SECTION_WHY =
 
 export const BALLOT_B_SECTION_QUORUM_FALLBACK =
   "## Quorum and fallback\n\n" +
-  "The 5% quorum was ratified in the Wave 1 referendum (Nov 2026) as the global default quorum. The consensus fallback is the chain election's disclosed rule, reused here: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 60% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.\n\n" +
+  "The 5% quorum was ratified in the Wave 1 referendum (Nov 2026) as the global default quorum. The consensus fallback is the chain election's disclosed rule, reused here: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 51% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.\n\n" +
   "- Quorum: 5% of participating quadratic power. If quorum is met, the option with the most voting power wins.\n" +
   "- Below those floors: no mandate, and the question carries to the next ballot.";
 
@@ -127,11 +127,11 @@ export const BALLOT_B_SECTION_INSTRUMENT =
 
 export const BALLOT_B_SECTION_FAKE_TOKEN =
   "## Fake-token warning\n\n" +
-  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.";
+  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.";
 
 /** Identical wording to v4's fake-token warning (copy pin for the drift test). */
 export const BALLOT_B_FAKE_TOKEN_WARNING =
-  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.";
+  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.";
 
 /** Assemble the seeded description (plan §4 order: question, why, quorum, instrument, warning). */
 export function buildBallotBDescription(): string {

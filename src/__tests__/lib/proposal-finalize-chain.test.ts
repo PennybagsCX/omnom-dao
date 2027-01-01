@@ -26,7 +26,6 @@ const OPTIONS = [
   { value: "ethereum", order: 2, label: "Ethereum mainnet", live: true, blurb: "Live now." },
   { value: "robinhood", order: 3, label: "Robinhood Chain", live: true, blurb: "Live now." },
   { value: "base", order: 4, label: "Base", live: true, blurb: "Live now." },
-  { value: "no-relaunch", order: 5, label: "No relaunch", live: true, blurb: "Status quo." },
 ];
 
 function chainProposal(overrides: Record<string, unknown> = {}) {

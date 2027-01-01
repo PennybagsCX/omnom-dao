@@ -133,13 +133,13 @@ describe("Ballot B — choice parsing accepts the five values and rejects unknow
   });
 });
 
-describe("Ballot B — tally reuses the chain-election numbers (60% winner-share + 25 wallets)", () => {
+describe("Ballot B — tally reuses the chain-election numbers (51% winner-share + 25 wallets)", () => {
   const options = getChainOptions({
     type: BALLOT_B_TYPE as never,
     metadata: buildBallotBMetadata() as never,
   })!;
 
-  it("picks the winner by quadratic power and reports 60% + 25-wallet fallback floors", () => {
+  it("picks the winner by quadratic power and reports 51% + 25-wallet fallback floors", () => {
     const rows = [
       { choice: "development", total: 40_000_000, voters: 30 },
       { choice: "marketing", total: 10_000_000, voters: 10 },
@@ -179,14 +179,14 @@ describe("Ballot B — copy and window pins (plan §4 draft; Moxie final wording
     ]);
   });
 
-  it("prints the reused fallback line: 60% of power cast + 25 unique wallets", () => {
-    expect(BALLOT_B_DESCRIPTION).toContain("at least 60% of the voting power cast");
+  it("prints the reused fallback line: 51% of power cast + 25 unique wallets", () => {
+    expect(BALLOT_B_DESCRIPTION).toContain("at least 51% of the voting power cast");
     expect(BALLOT_B_DESCRIPTION).toContain("at least 25 unique wallets voted");
   });
 
   it("the fake-token warning is word-for-word the v4 warning", () => {
     expect(BALLOT_B_FAKE_TOKEN_WARNING).toBe(
-      "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.",
+      "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.",
     );
     const v4Warning = BALLOT_V4_DESCRIPTION.slice(BALLOT_V4_DESCRIPTION.indexOf("## Fake-token warning"));
     expect(v4Warning).toContain(BALLOT_B_FAKE_TOKEN_WARNING);

@@ -141,7 +141,6 @@ function chainElection(overrides: Record<string, unknown> = {}) {
           { value: "ethereum", order: 2, label: "Ethereum mainnet", live: true, blurb: "" },
           { value: "robinhood", order: 3, label: "Robinhood Chain", live: true, blurb: "" },
           { value: "base", order: 4, label: "Base", live: true, blurb: "" },
-          { value: "no-relaunch", order: 5, label: "No relaunch", live: true, blurb: "" },
         ],
         fallbackIntentDeclaredAt: OLD_INTENT,
         fallbackIntentDeclaredBy: ADMIN,
@@ -359,9 +358,9 @@ describe("POST /api/v1/proposals/[id]/adopt-consensus — guardrails", () => {
 });
 
 describe("POST /api/v1/proposals/[id]/adopt-consensus — CHAIN_SELECTION ballot v4", () => {
-  it("refuses a chain fallback with 25+ wallets but <60% winner share", async () => {
+  it("refuses a chain fallback with 25+ wallets but <51% winner share", async () => {
     hoisted.getProposalById.mockResolvedValue(chainElection());
-    // 30 voters but the leader holds only 40% of the power cast.
+    // 30 voters but the leader holds only 40% of the power cast (below 51%).
     mockChainDb([
       { choice: "dogeos", total: 400, voters: 20 },
       { choice: "ethereum", total: 350, voters: 6 },
@@ -370,11 +369,11 @@ describe("POST /api/v1/proposals/[id]/adopt-consensus — CHAIN_SELECTION ballot
     const { status, body } = await adoptConsensus({});
     expect(status).toBe(409);
     expect((body.error as { message: string }).message).toContain("Guardrails not met");
-    expect((body.error as { message: string }).message).toContain("60%");
+    expect((body.error as { message: string }).message).toContain("51%");
     expect((body.error as { message: string }).message).toContain("25");
   });
 
-  it("refuses a chain fallback with >=60% share but fewer than 25 unique wallets", async () => {
+  it("refuses a chain fallback with >=51% share but fewer than 25 unique wallets", async () => {
     hoisted.getProposalById.mockResolvedValue(chainElection());
     mockChainDb([
       { choice: "dogeos", total: 900, voters: 20 },
@@ -420,7 +419,7 @@ describe("POST /api/v1/proposals/[id]/adopt-consensus — CHAIN_SELECTION ballot
     expect(meta.adoptedOutcome).toBe("Base");
   });
 
-  it("adopts the winning option once 60% and 25 wallets are met (not the Wave 1 100 floor)", async () => {
+  it("adopts the winning option once 51% and 25 wallets are met (not the Wave 1 100 floor)", async () => {
     hoisted.getProposalById
       .mockResolvedValueOnce(chainElection())
       .mockResolvedValue({ ...chainElection(), status: "EXECUTED" });
@@ -437,7 +436,7 @@ describe("POST /api/v1/proposals/[id]/adopt-consensus — CHAIN_SELECTION ballot
     expect(meta.adoptedAs).toBe("consensus-fallback");
     expect(meta.adoptedOutcome).toBe("DogeOS, not live yet: vote to wait for DogeOS mainnet");
     expect(meta.fallbackGuardrails.requiredUniqueVoters).toBe(25);
-    expect(meta.fallbackGuardrails.requiredWinShare).toBe(0.6);
+    expect(meta.fallbackGuardrails.requiredWinShare).toBe(0.51);
     expect(meta.fallbackGuardrails.uniqueVoters).toBe(25);
     expect(meta.fallbackGuardrails.winShare).toBeCloseTo(700 / 900, 3);
   });

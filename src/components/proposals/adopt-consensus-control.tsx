@@ -13,6 +13,7 @@ import {
   useProposalDetail,
 } from "@/lib/api";
 import { isAdminAddress } from "@/lib/constants";
+import { CHAIN_ELECTION_WIN_SHARE_FLOOR } from "@/lib/chain-ballot";
 import { ProposalStatus, ProposalType, type Proposal } from "@/types";
 
 /** Cooling-off between the intent declaration and the adoption (mirror of
@@ -71,7 +72,7 @@ export function AdoptConsensusControl({ proposal }: { proposal: Proposal }) {
       ? proposal.votesFor / forAgainst
       : 0;
   const meetsShare = isChainElection
-    ? winShare >= 0.6
+    ? winShare >= CHAIN_ELECTION_WIN_SHARE_FLOOR
     : forAgainst > 0 && winShare >= 0.6;
 
   const call = async (body: Record<string, unknown>) => {
@@ -182,8 +183,10 @@ export function AdoptConsensusControl({ proposal }: { proposal: Proposal }) {
             {coolingOffEndsAt !== null
               ? new Date(coolingOffEndsAt).toLocaleString()
               : ""}
-            ). Adoption also requires the winning side to hold ≥60% of
-            {isChainElection ? " the power cast" : " FOR+AGAINST"} with ≥
+            ). Adoption also requires the winning side to hold ≥
+            {isChainElection
+              ? `${CHAIN_ELECTION_WIN_SHARE_FLOOR * 100}% of the power cast`
+              : "60% of FOR+AGAINST"} with ≥
             {isChainElection ? "25" : "100"} unique voters; this vote currently shows{" "}
             {(winShare * 100).toFixed(1)}%
             {forAgainst > 0 ? "" : " of a zero FOR+AGAINST base"}. Falling short

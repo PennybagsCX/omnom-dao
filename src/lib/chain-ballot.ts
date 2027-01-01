@@ -25,7 +25,7 @@ export type ChainOptionValue = string;
 export interface ChainOption {
   /** Stable, URL/SQL-safe value stored in votes.choice (e.g. "dogeos"). */
   value: ChainOptionValue;
-  /** 1-based ballot order (ballot v4: DogeOS 1 … No relaunch 5). */
+  /** 1-based ballot order (ballot v4: DogeOS 1 … Base 4). */
   order: number;
   /** Exact option label printed on the ballot (Moxie copy §1, verbatim). */
   label: string;
@@ -49,7 +49,8 @@ export interface ChainOption {
 /**
  * Ballot v4 option roster (operator ruling 2026-12-24, `t_44bbe7b4`):
  * DogeOS #1 (not live yet — vote to wait for DogeOS mainnet), Ethereum mainnet
- * #2, Robinhood Chain #3, Base #4, No relaunch #5. Solana is cut.
+ * #2, Robinhood Chain #3, Base #4. Solana is cut. "No relaunch" (option 5) was
+ * removed by the operator copy pass 2027-01-01 before the ballot went live.
  *
  * Labels are the exact strings from the ballot copy §1. Do not reorder, do
  * not add Solana, do not add a mapping conditional.
@@ -76,7 +77,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     chainId: 1,
     blurb:
       "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\n" +
-      "There is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has said Dogecoin should be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, is an EVM-compatible side-chain.\n\n" +
+      "There is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has said Dogecoin should be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, was an EVM-compatible side-chain.\n\n" +
       "Risk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
   },
   {
@@ -87,7 +88,7 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     live: true,
     chainId: 4663,
     blurb:
-      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\n" +
+      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $3.05M in 24h) and a Uniswap v3 factory.\n\n" +
       "There is a strong Dogecoin tie here too. Robinhood is the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\n" +
       "Risk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
   },
@@ -101,16 +102,6 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
     blurb:
       "Live now (chain ID 8453). Deepest retail memecoin flow of the live options, EVM 1:1, cheap: about $0.001 per claim. Aerodrome, Uniswap and bridges are all there.\n\n" +
       "Risk to know: crowded, and no DOGE tie. Lookalike $OMNOM pools already exist on Base and are not ours.",
-  },
-  {
-    value: "no-relaunch",
-    order: 5,
-    label: "No relaunch",
-    shortLabel: "No relaunch",
-    live: true,
-    blurb:
-      "The token stays frozen. No claim, no new token, no pool. This is the status quo.\n\n" +
-      "Choose it if you would rather nothing new launches.",
   },
 ];
 
@@ -127,7 +118,7 @@ const LEGACY_CHOICES = new Set(["FOR", "AGAINST", "ABSTAIN"]);
  *
  * FACT CHECK (2026-12-26): the Wave 1 referendum (Nov 2026) ratified the 5%
  * global default quorum (Q1, EXECUTED as consensus-fallback: 11,050,399 power,
- * 1.90% of 5%, 19 unique wallets) and the pass threshold (Q2). The 60%
+ * 1.90% of 5%, 19 unique wallets) and the pass threshold (Q2). The 51%
  * winner-share and 25-unique-wallet numbers are NOT Wave 1's — they are the
  * ballot-v4 chain-election guardrails (CHAIN_ELECTION_WIN_SHARE_FLOOR /
  * CHAIN_ELECTION_UNIQUE_VOTER_FLOOR below), adopted as the disclosed
@@ -137,9 +128,9 @@ const LEGACY_CHOICES = new Set(["FOR", "AGAINST", "ABSTAIN"]);
  */
 export const BALLOT_V4_DESCRIPTION = `## The question
 
-**Which chain should $OMNOM relaunch on?** One question, five options, one ballot per ever-held wallet.
+**Which chain should $OMNOM relaunch on?** One question, four options, one ballot per ever-held wallet.
 
-## Why these five chains
+## Why these four chains
 
 Only EVM-compatible chains are eligible. The snapshot records Ethereum-format addresses (every ever-held $OMNOM wallet), and those addresses map 1:1 onto every option here with no new wallet and no bridge. A non-EVM chain would need a different address format, so it is not on this ballot.
 
@@ -149,7 +140,7 @@ Both numbers below were fixed before voting opens, and they are not new for this
 
 The 5% quorum was ratified in the Wave 1 referendum (Nov 2026) as the global default quorum.
 
-The consensus fallback is this election's rule, disclosed in advance: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 60% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.
+The consensus fallback is this election's rule, disclosed in advance: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 51% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.
 
 - Quorum: 5% of participating quadratic power. If quorum is met, the option with the most voting power wins.
 - Below those floors: no mandate, and the question carries to the next ballot.
@@ -160,7 +151,7 @@ The consensus fallback is this election's rule, disclosed in advance: if quorum 
 
 ## Fake-token warning
 
-Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.`;
+Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.`;
 
 /**
  * Read the option roster from a proposal's metadata.
@@ -316,16 +307,17 @@ export const CHAIN_ELECTION_UNIQUE_VOTER_FLOOR = 25;
 /**
  * Winner-share guardrail for a chain election's consensus fallback.
  *
- * The ballot copy (Moxie, 2026-12-24, corrected 2026-12-25) states "at least 60%
+ * The ballot copy (Moxie, 2026-12-24, corrected 2026-12-25; 51% floor per
+ * operator copy pass 2027-01-01) states "at least 51%
  * of the voting power cast" — the FOR + AGAINST phrasing was Wave 1 vocabulary
- * and does not exist on a five-option ballot.
+ * and does not exist on a multi-option ballot.
  * On a multi-option election there is no FOR/AGAINST split: the equivalent
  * quantity is the winning option's share of ALL voting power cast, which is
  * what the `/adopt-consensus` route must enforce for a CHAIN_SELECTION so the
  * display line and the enforcement agree. Wave 1 (FOR/AGAINST) uses its own
  * verified tally path and is NOT changed by this.
  */
-export const CHAIN_ELECTION_WIN_SHARE_FLOOR = 0.6;
+export const CHAIN_ELECTION_WIN_SHARE_FLOOR = 0.51;
 
 /**
  * Evaluate the ballot v4 consensus-fallback guardrails for a chain election.
@@ -420,7 +412,7 @@ export function tallyChainBallot(
 
   const winShare = winner && totalVotedPower > 0 ? (winner.power / totalVotedPower) * 100 : 0;
   // Ballot v4 fallback guardrails (2026-12-21 D3): the winner must hold at
-  // least 60% of the power cast AND at least 25 unique wallets must have
+  // least 51% of the power cast AND at least 25 unique wallets must have
   // voted. Same function the /adopt-consensus route enforces.
   const guard = chainFallbackGuardrails({
     winShare: winShare / 100,
@@ -465,7 +457,7 @@ export function quorumFallbackLine(
   result: Pick<ChainBallotResult, "quorumRequired" | "quorumMet" | "uniqueVoters">,
 ): string {
   // Moxie's exact wording (copy review 2026-12-24, matches decision notes
-  // 2026-12-21 D3): the 60% winner-share guardrail and the 24h intent +
+  // 2026-12-21 D3): the 51% winner-share guardrail and the 24h intent +
   // cooling-off are part of the published rule and must be on the ballot.
   // Do NOT reword, shorten, or add a "later ratification vote" clause.
   const head = `Quorum: ${result.quorumRequired}% of participating quadratic power.`;
@@ -474,7 +466,7 @@ export function quorumFallbackLine(
   }
   return (
     `${head} If quorum is not reached, the most-voted option is adopted as the community's ` +
-    `working consensus only if it holds at least 60% of the voting power cast and at least ` +
+    `working consensus only if it holds at least ${CHAIN_ELECTION_WIN_SHARE_FLOOR * 100}% of the voting power cast and at least ` +
     `${CHAIN_ELECTION_UNIQUE_VOTER_FLOOR} unique wallets voted. The adopting address declares ` +
     `intent for 24 hours, then the outcome is recorded as consensus-fallback. This is ` +
     `core-community ratification, not a mass mandate.`

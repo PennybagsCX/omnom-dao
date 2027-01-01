@@ -339,7 +339,7 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
     live: true,
     chainId: 1,
     blurb:
-      "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\nThere is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has said Dogecoin should be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, is an EVM-compatible side-chain.\n\nRisk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
+      "Live now. The most battle-tested chain on the list, and the safest place for the claim contract itself. Every ever-held wallet is an Ethereum-style address, so addresses map 1:1.\n\nThere is a real Dogecoin tie here. Vitalik Buterin, the founder of Ethereum, is the largest $OMNOM holder: the wallet holds 689T, 68.9% of the entire supply. He has said Dogecoin should be the second cryptocurrency after Bitcoin, and Dogechain, where $OMNOM launched, was an EVM-compatible side-chain.\n\nRisk to know: mainnet is not where memecoin trading happens, so the launch market would be thin, and gas is the highest of the live options if the network gets busy: about $0.03 per claim and $0.05 per swap today at 0.19 gwei, and it rises if the base fee rises.",
   },
   {
     value: "robinhood",
@@ -348,7 +348,7 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
     live: true,
     chainId: 4663,
     blurb:
-      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $2.56M in 24h) and a Uniswap v3 factory.\n\nThere is a strong Dogecoin tie here too. Robinhood is the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\nRisk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
+      "Live now (chain ID 4663, Arbitrum Orbit, gas paid in ETH, about $0.003 per claim). Addresses map 1:1. It has real memecoin volume (PONS/WETH about $3.05M in 24h) and a Uniswap v3 factory.\n\nThere is a strong Dogecoin tie here too. Robinhood is the largest known exchange holder of Dogecoin, holding about 20% of the entire supply.\n\nRisk to know: no $DOGE spot market exists there (only dust and rugged pools), so the seed would be 1000 DOGE swapped to WETH. It is a young chain, tokenized stocks lead it, and withdrawals back to L1 take about 7 days.",
   },
   {
     value: "base",
@@ -358,14 +358,6 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
     chainId: 8453,
     blurb:
       "Live now (chain ID 8453). Deepest retail memecoin flow of the live options, EVM 1:1, cheap: about $0.001 per claim. Aerodrome, Uniswap and bridges are all there.\n\nRisk to know: crowded, and no DOGE tie. Lookalike $OMNOM pools already exist on Base and are not ours.",
-  },
-  {
-    value: "no-relaunch",
-    order: 5,
-    label: "No relaunch",
-    live: true,
-    blurb:
-      "The token stays frozen. No claim, no new token, no pool. This is the status quo.\n\nChoose it if you would rather nothing new launches.",
   },
 ];
 
@@ -811,9 +803,9 @@ function buildSeed(): MockStore {
 
     {
       // ── Ballot v4: the $OMNOM relaunch chain election (2026-12-24) ──
-      // Multi-option CHAIN_SELECTION: five options in operator-ruled order
-      // (DogeOS #1 wait-for-mainnet → Ethereum #2 → Robinhood #3 → Base #4 →
-      // No relaunch #5). Labels + blurbs are the DAO copy doc's exact strings
+      // Multi-option CHAIN_SELECTION: four options in operator-ruled order
+      // (DogeOS #1 wait-for-mainnet → Ethereum #2 → Robinhood #3 → Base #4).
+      // No relaunch #5 was cut by the operator copy pass 2027-01-01. Labels + blurbs are the DAO copy doc's exact strings
       // (3-Projects/OMNOM-chain-vote-copy-2026-12-24.md §1/§2). Seeded in the
       // mock layer ONLY for local review of the ballot UI — never in prod.
       id: P.activeChainBallotV4,
@@ -824,9 +816,9 @@ function buildSeed(): MockStore {
       // copies together so they cannot diverge silently again (t_ae2c4c7d).
       description: `## The question
 
-**Which chain should $OMNOM relaunch on?** One question, five options, one ballot per ever-held wallet.
+**Which chain should $OMNOM relaunch on?** One question, four options, one ballot per ever-held wallet.
 
-## Why these five chains
+## Why these four chains
 
 Only EVM-compatible chains are eligible. The snapshot records Ethereum-format addresses (every ever-held $OMNOM wallet), and those addresses map 1:1 onto every option here with no new wallet and no bridge. A non-EVM chain would need a different address format, so it is not on this ballot.
 
@@ -836,7 +828,7 @@ Both numbers below were fixed before voting opens, and they are not new for this
 
 The 5% quorum was ratified in the Wave 1 referendum (Nov 2026) as the global default quorum.
 
-The consensus fallback is this election's rule, disclosed in advance: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 60% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.
+The consensus fallback is this election's rule, disclosed in advance: if quorum is not reached, the most-voted option is adopted as the community's working consensus only when it holds at least 51% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.
 
 - Quorum: 5% of participating quadratic power. If quorum is met, the option with the most voting power wins.
 - Below those floors: no mandate, and the question carries to the next ballot.
@@ -847,7 +839,7 @@ The consensus fallback is this election's rule, disclosed in advance: if quorum 
 
 ## Fake-token warning
 
-Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.`,
+Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.`,
       type: "CHAIN_SELECTION",
       status: "ACTIVE",
       author_address: MOCK_HOLDERS.whale1.address,
@@ -871,8 +863,8 @@ Every $OMNOM token trading today is fake. The old chain is dead (Dogechain netwo
 
   const votes: MockVoteRow[] = [
     // ── Ballot v4 chain election — seeded ballots (local review) ──
-    // A spread across the five options so the tally renders a real shape:
-    // 3 wallets on DogeOS, 2 Ethereum, 1 Robinhood, 1 Base, 1 No relaunch.
+    // A spread across the four options so the tally renders a real shape:
+    // 3 wallets on DogeOS, 2 Ethereum, 1 Robinhood, 1 Base.
     { id: "vote-bv4-dogeos-whale1", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.whale1.address, choice: "dogeos", voting_power: MOCK_HOLDERS.whale1.votingPower, created_at: relativeNow(-50 * 60 * 1000), tx_hash: null },
     { id: "vote-bv4-dogeos-dolphin1", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.dolphin1.address, choice: "dogeos", voting_power: MOCK_HOLDERS.dolphin1.votingPower, created_at: relativeNow(-40 * 60 * 1000), tx_hash: null },
     { id: "vote-bv4-dogeos-fish1", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.fish1.address, choice: "dogeos", voting_power: MOCK_HOLDERS.fish1.votingPower, created_at: relativeNow(-30 * 60 * 1000), tx_hash: null },
@@ -880,7 +872,6 @@ Every $OMNOM token trading today is fake. The old chain is dead (Dogechain netwo
     { id: "vote-bv4-ethereum-dolphin2", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.dolphin2.address, choice: "ethereum", voting_power: MOCK_HOLDERS.dolphin2.votingPower, created_at: relativeNow(-20 * 60 * 1000), tx_hash: null },
     { id: "vote-bv4-robinhood-fish2", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.fish2.address, choice: "robinhood", voting_power: MOCK_HOLDERS.fish2.votingPower, created_at: relativeNow(-15 * 60 * 1000), tx_hash: null },
     { id: "vote-bv4-base-fish3", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.fish3.address, choice: "base", voting_power: MOCK_HOLDERS.fish3.votingPower, created_at: relativeNow(-10 * 60 * 1000), tx_hash: null },
-    { id: "vote-bv4-norelaunch-dev", proposal_id: P.activeChainBallotV4, voter_address: MOCK_HOLDERS.devWallet.address, choice: "no-relaunch", voting_power: MOCK_HOLDERS.devWallet.votingPower, created_at: relativeNow(-5 * 60 * 1000), tx_hash: null },
 
     // Proposal 1 — active chain selection
     { id: "vote-1a", proposal_id: P.activeChain, voter_address: MOCK_HOLDERS.whale1.address, choice: "FOR", voting_power: MOCK_HOLDERS.whale1.votingPower, created_at: "2026-06-20T13:01:00.000Z", tx_hash: null },

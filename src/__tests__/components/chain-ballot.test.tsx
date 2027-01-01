@@ -79,8 +79,8 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-describe("ChainBallotCards — five-option ballot v4", () => {
-  it("renders all five options in ballot order with the exact copy-doc labels", () => {
+describe("ChainBallotCards — four-option ballot v4", () => {
+  it("renders all four options in ballot order with the exact copy-doc labels", () => {
     useCurrentUserMock.mockReturnValue({ data: null });
     useProposalDetailMock.mockReturnValue({ data: { proposal: chainProposal(), chainResult: RESULT } });
     useCastVoteMock.mockReturnValue({ isPending: false, mutateAsync: vi.fn() });
@@ -89,19 +89,18 @@ describe("ChainBallotCards — five-option ballot v4", () => {
     renderWithQuery(<ChainBallotCards proposalId="prop-chain-v4" proposal={chainProposal()} chainResult={RESULT} />);
 
     const cards = screen.getAllByTestId(/^chain-option-/);
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(4);
     expect(cards.map((c) => c.getAttribute("data-testid"))).toEqual([
       "chain-option-dogeos",
       "chain-option-ethereum",
       "chain-option-robinhood",
       "chain-option-base",
-      "chain-option-no-relaunch",
     ]);
     expect(screen.getByText("DogeOS, not live yet: vote to wait for DogeOS mainnet")).toBeInTheDocument();
     expect(screen.getByText("Ethereum mainnet")).toBeInTheDocument();
     expect(screen.getByText("Robinhood Chain")).toBeInTheDocument();
     expect(screen.getByText("Base")).toBeInTheDocument();
-    expect(screen.getByText("No relaunch")).toBeInTheDocument();
+    expect(screen.queryByText("No relaunch")).not.toBeInTheDocument();
     // No Solana anywhere on the ballot.
     expect(document.body.textContent?.toLowerCase()).not.toContain("solana");
   });
@@ -131,7 +130,7 @@ describe("ChainBallotCards — five-option ballot v4", () => {
     // The action button reads "Vote", not "Select" (Moxie review 2026-12-24).
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
     const voteButtons = screen.getAllByRole("button", { name: "Vote" });
-    expect(voteButtons).toHaveLength(5);
+    expect(voteButtons).toHaveLength(4);
 
     // First click stages the choice — nothing cast yet, button now reads Confirm vote.
     await userEvent.click(screen.getByTestId("chain-option-ethereum"));
@@ -174,7 +173,7 @@ describe("ChainBallotResults — tally, leading badge, quorum/fallback line", ()
     expect(screen.getAllByText(/63\.1%/).length).toBeGreaterThan(0);
     const line = screen.getByTestId("chain-quorum-fallback-line");
     expect(line).toHaveTextContent(/consensus-fallback/);
-    expect(line).toHaveTextContent(/60% of the voting power cast/);
+    expect(line).toHaveTextContent(/51% of the voting power cast/);
     expect(line).toHaveTextContent(/25 unique wallets/);
     expect(line).not.toHaveTextContent(/ratification vote/);
     // Short option names in the tally rows (Moxie review 2026-12-24).

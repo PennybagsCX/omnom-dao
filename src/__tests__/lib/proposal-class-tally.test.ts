@@ -176,8 +176,8 @@ describe("tallyProposalByHolderClass", () => {
     const { tallyProposalByHolderClass } = await import("@/lib/proposal-service");
     const { BALLOT_V4_OPTIONS } = await import("@/lib/chain-ballot");
 
-    // 8 seeded chain votes: 3 dogeos, 2 ethereum, 1 robinhood, 1 base,
-    // 1 no-relaunch — exactly the mock-mode shape from the bug report.
+    // 7 seeded chain votes: 3 dogeos, 2 ethereum, 1 robinhood, 1 base —
+    // the mock-mode shape (no-relaunch option 5 was cut 2027-01-01).
     tallyHoisted.execute.mockResolvedValue({
       rows: [
         { voter_address: "0xwhale", choice: "dogeos" },
@@ -187,7 +187,6 @@ describe("tallyProposalByHolderClass", () => {
         { voter_address: "0xdolphin2", choice: "ethereum" },
         { voter_address: "0xfish", choice: "robinhood" },
         { voter_address: "0xfish2", choice: "base" },
-        { voter_address: "0xfish3", choice: "no-relaunch" },
       ],
       columns: [],
       rowsAffected: 0,
@@ -202,14 +201,13 @@ describe("tallyProposalByHolderClass", () => {
         ["0xdolphin2", HolderClass.DOLPHIN],
         ["0xfish", HolderClass.FISH],
         ["0xfish2", HolderClass.FISH],
-        ["0xfish3", HolderClass.FISH],
       ]),
     );
 
     const tallies = await tallyProposalByHolderClass("prop-chain", BALLOT_V4_OPTIONS);
 
     // Every class row carries one bucket per option, in the roster's order
-    // (DogeOS #1 → No relaunch #5), labelled with the short display label.
+    // (DogeOS #1 → Base #4), labelled with the short display label.
     expect(tallies).toHaveLength(7);
     for (const t of tallies) {
       expect(t.chainOptions).toBe(true);
@@ -236,12 +234,11 @@ describe("tallyProposalByHolderClass", () => {
     expect(dolphin.count).toBe(2);
     expect(dolphin.byChoice.find((b) => b.choice === "ethereum")!.count).toBe(2);
 
-    // SEAHORSE: FISH collapses in → robinhood 1, base 1, no-relaunch 1.
+    // SEAHORSE: FISH collapses in → robinhood 1, base 1.
     const seahorse = tallies.find((t) => t.holderClass === HolderClass.SEAHORSE)!;
-    expect(seahorse.count).toBe(3);
+    expect(seahorse.count).toBe(2);
     expect(seahorse.byChoice.find((b) => b.choice === "robinhood")!.count).toBe(1);
     expect(seahorse.byChoice.find((b) => b.choice === "base")!.count).toBe(1);
-    expect(seahorse.byChoice.find((b) => b.choice === "no-relaunch")!.count).toBe(1);
 
     // Sum of the per-option counts equals the class's ballot count (no lost
     // ballots, none double-counted).

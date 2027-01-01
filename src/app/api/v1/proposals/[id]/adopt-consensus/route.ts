@@ -62,7 +62,7 @@ const INTENT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
  * and the count of unique wallets that voted on the roster options.
  *
  * These are the numbers printed on the ballot (`quorumFallbackLine` in
- * src/lib/chain-ballot.ts), so the constants are shared: >= 60% of the power
+ * src/lib/chain-ballot.ts), so the constants are shared: >= 51% of the power
  * cast, >= 25 unique wallets. CHAIN_SELECTION only — a Wave 1 FOR/AGAINST
  * proposal keeps the 2026-10-01 guardrails (60% of FOR+AGAINST, >= 100
  * unique voters).
@@ -188,7 +188,7 @@ export async function POST(
 
   // A CHAIN_SELECTION election (ballot v4) has no FOR/AGAINST split: the
   // outcome is the most-voted option, and the published guardrails are
-  // >= 60% of the power cast + >= 25 unique wallets (the same constants the
+  // >= 51% of the power cast + >= 25 unique wallets (the same constants the
   // ballot copy prints). Wave 1 FOR/AGAINST proposals keep the 2026-10-01
   // guardrails: >= 60% of FOR+AGAINST and >= 100 unique voters.
   const isChainElection = proposal.type === ProposalType.CHAIN_SELECTION;

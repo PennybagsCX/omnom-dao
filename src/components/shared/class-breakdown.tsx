@@ -24,7 +24,7 @@ const VOTE_BAR_CLASS: Record<string, string> = {
 
 /**
  * Chain-option segment colours (ballot v4). Deliberately distinct hues so a
- * five-way election reads at a glance; the legacy tri-colour bar is left
+ * multi-way election reads at a glance; the legacy tri-colour bar is left
  * untouched for FOR/AGAINST/ABSTAIN ballots.
  */
 const CHAIN_BAR_CLASS: Record<string, string> = {
@@ -32,7 +32,6 @@ const CHAIN_BAR_CLASS: Record<string, string> = {
   ethereum: "bg-indigo-400",
   robinhood: "bg-emerald-400",
   base: "bg-sky-400",
-  "no-relaunch": "bg-slate-500",
 };
 const CHAIN_BAR_FALLBACK = "bg-fuchsia-400";
 

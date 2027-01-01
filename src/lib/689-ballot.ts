@@ -132,11 +132,11 @@ export const BALLOT_A_SECTION_INSTRUMENT =
 
 export const BALLOT_A_SECTION_FAKE_TOKEN =
   "## Fake-token warning\n\n" +
-  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.";
+  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.";
 
 /** Kept as a constant for the drift test / copy type: identical to v4's wording. */
 export const BALLOT_A_FAKE_TOKEN_WARNING =
-  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract announced after this vote. Never share a seed phrase.";
+  "Every $OMNOM token trading today is fake. The old chain is dead (Dogechain network stopped 2026-08-08). The only new OMNOM comes from a contract verifiably announced by us. Never share a seed phrase.";
 
 /**
  * Assemble the seeded description.

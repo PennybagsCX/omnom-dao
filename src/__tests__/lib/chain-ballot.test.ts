@@ -19,14 +19,13 @@ function proposal(type: ProposalType, metadata: unknown): Pick<Proposal, "type" 
 }
 
 describe("BALLOT_V4_OPTIONS — exact ballot v4 roster", () => {
-  it("has the five options in the operator-ruled order (DogeOS -> No relaunch)", () => {
-    expect(BALLOT_V4_OPTIONS.map((o) => o.order)).toEqual([1, 2, 3, 4, 5]);
+  it("has the four options in the operator-ruled order (DogeOS -> Base)", () => {
+    expect(BALLOT_V4_OPTIONS.map((o) => o.order)).toEqual([1, 2, 3, 4]);
     expect(BALLOT_V4_OPTIONS.map((o) => o.value)).toEqual([
       "dogeos",
       "ethereum",
       "robinhood",
       "base",
-      "no-relaunch",
     ]);
   });
 
@@ -36,7 +35,6 @@ describe("BALLOT_V4_OPTIONS — exact ballot v4 roster", () => {
       "Ethereum mainnet",
       "Robinhood Chain",
       "Base",
-      "No relaunch",
     ]);
     const all = JSON.stringify(BALLOT_V4_OPTIONS).toLowerCase();
     expect(all).not.toContain("solana");
@@ -48,17 +46,16 @@ describe("BALLOT_V4_OPTIONS — exact ballot v4 roster", () => {
     expect(byValue.ethereum!.live).toBe(true);
     expect(byValue.robinhood!.live).toBe(true);
     expect(byValue.base!.live).toBe(true);
-    expect(byValue["no-relaunch"]!.live).toBe(true);
+    expect(byValue["no-relaunch"]).toBeUndefined();
   });
 
   it("carries the NOT LIVE TODAY blurb and the copy-doc Risk to know lines", () => {
-    // Copy doc §2 verbatim: options 1-4 carry a "Risk to know:" paragraph;
-    // option 5 (No relaunch) has none — it is the status quo.
+    // Copy doc §2 verbatim: all four options carry a "Risk to know:" paragraph.
     expect(BALLOT_V4_OPTIONS[0]!.blurb).toContain("NOT LIVE TODAY");
-    for (const o of BALLOT_V4_OPTIONS.slice(0, 4)) {
+    for (const o of BALLOT_V4_OPTIONS) {
       expect(o.blurb).toContain("Risk to know:");
     }
-    expect(BALLOT_V4_OPTIONS[4]!.blurb).not.toContain("Risk to know:");
+    expect(BALLOT_V4_OPTIONS).toHaveLength(4);
   });
 });
 
@@ -85,7 +82,6 @@ describe("getChainOptions", () => {
       "ethereum",
       "robinhood",
       "base",
-      "no-relaunch",
     ]);
   });
 
@@ -216,7 +212,7 @@ describe("tallyChainBallot", () => {
   it("returns no winner when nothing was voted", () => {
     const r = tallyChainBallot(options, [], TOTAL_POWER, 5);
     expect(r.winner).toBeNull();
-    expect(r.options).toHaveLength(5);
+    expect(r.options).toHaveLength(4);
     expect(r.options.every((o) => o.power === 0 && o.share === 0)).toBe(true);
   });
 
@@ -233,7 +229,7 @@ describe("tallyChainBallot", () => {
     const r = tallyChainBallot(
       options,
       rowsFrom([
-        ["no-relaunch", 900, 1],
+        ["base", 900, 1],
         ["dogeos", 100, 1],
       ]),
       TOTAL_POWER,
@@ -244,9 +240,8 @@ describe("tallyChainBallot", () => {
       "ethereum",
       "robinhood",
       "base",
-      "no-relaunch",
     ]);
-    expect(r.winner?.value).toBe("no-relaunch");
+    expect(r.winner?.value).toBe("base");
   });
 
   it("produces a verdict line that names the winner and the quorum state", () => {
@@ -272,7 +267,7 @@ describe("quorumFallbackLine", () => {
   it("uses Moxie's exact consensus-fallback wording when quorum is missed", () => {
     const line = quorumFallbackLine({ quorumRequired: 5, quorumMet: false, uniqueVoters: 10 });
     expect(line).toBe(
-      "Quorum: 5% of participating quadratic power. If quorum is not reached, the most-voted option is adopted as the community's working consensus only if it holds at least 60% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.",
+      "Quorum: 5% of participating quadratic power. If quorum is not reached, the most-voted option is adopted as the community's working consensus only if it holds at least 51% of the voting power cast and at least 25 unique wallets voted. The adopting address declares intent for 24 hours, then the outcome is recorded as consensus-fallback. This is core-community ratification, not a mass mandate.",
     );
     // The old Kai-written clause is gone — it is not the published rule.
     expect(line).not.toContain("re-confirmed in a later ratification vote");
