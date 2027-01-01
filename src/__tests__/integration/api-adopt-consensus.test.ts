@@ -137,7 +137,7 @@ function chainElection(overrides: Record<string, unknown> = {}) {
         links: [],
         tags: [],
         options: [
-          { value: "dogeos", order: 1, label: "DogeOS, not live yet: vote to wait for DogeOS mainnet", live: false, blurb: "" },
+          { value: "dogeos", order: 1, label: "DogeOS, launching imminently: vote to relaunch on DogeOS", live: false, blurb: "" },
           { value: "ethereum", order: 2, label: "Ethereum mainnet", live: true, blurb: "" },
           { value: "robinhood", order: 3, label: "Robinhood Chain", live: true, blurb: "" },
           { value: "base", order: 4, label: "Base", live: true, blurb: "" },
@@ -434,7 +434,7 @@ describe("POST /api/v1/proposals/[id]/adopt-consensus — CHAIN_SELECTION ballot
 
     const meta = JSON.parse(findCall("UPDATE proposals")![0].args[1] as string);
     expect(meta.adoptedAs).toBe("consensus-fallback");
-    expect(meta.adoptedOutcome).toBe("DogeOS, not live yet: vote to wait for DogeOS mainnet");
+    expect(meta.adoptedOutcome).toBe("DogeOS, launching imminently: vote to relaunch on DogeOS");
     expect(meta.fallbackGuardrails.requiredUniqueVoters).toBe(25);
     expect(meta.fallbackGuardrails.requiredWinShare).toBe(0.51);
     expect(meta.fallbackGuardrails.uniqueVoters).toBe(25);

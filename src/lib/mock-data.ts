@@ -326,11 +326,11 @@ const BALLOT_V4_OPTIONS_FOR_MOCK = [
   {
     value: "dogeos",
     order: 1,
-    label: "DogeOS, not live yet: vote to wait for DogeOS mainnet",
+    label: "DogeOS, launching imminently: vote to relaunch on DogeOS",
     live: false,
     chainId: 1122005,
     blurb:
-      "NOT LIVE TODAY. DogeOS mainnet has not launched. Only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC, no explorer and no published launch date.\n\nChoosing this means the relaunch waits for DogeOS mainnet, then deploys there. When it launches it is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\nRisk to know: the wait is open-ended, nothing is deployed until then, and the testnet could change before mainnet.",
+      "NOT LIVE TODAY, BUT IMMINENT. DogeOS mainnet has not launched yet, and it could launch any day now or within the coming weeks. Until then only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC and no explorer.\n\nChoosing this means the relaunch waits for DogeOS mainnet, then deploys there. It is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\nRisk to know: the wait depends on a launch that has not happened yet, nothing is deployed until then, and the testnet could change before mainnet.",
   },
   {
     value: "ethereum",
@@ -491,6 +491,44 @@ const governanceElectionBallotsSeed: MockElectionBallotRow[] = (() => {
   return rows;
 })();
 const governanceElectionBallotEventsSeed: MockElectionBallotEventRow[] = [];
+
+/**
+ * Wave 1 referendum fixture — three ACTIVE proposals tagged the way
+ * `src/lib/referendum.ts` groups them (`referendum: "wave1-2026"`,
+ * `referendumQuestion: 1..3`). Off by default; turned on with
+ * `MOCK_REFERENDUM=1` so the /vote referendum hub (and its question picker)
+ * can be exercised in local dev without an external DB.
+ */
+const REFERENDUM_FIXTURE: MockProposalRow[] = [1, 2, 3].map((n) => ({
+  id: `prop-ref-wave1-q${n}`,
+  title: [
+    "Rulebook: quorum default for future votes",
+    "Rulebook: proposal submission threshold",
+    "Rulebook: appeal window for failed votes",
+  ][n - 1]!,
+  description:
+    `## Question ${n}\n\nRulebook question ${n} for the Wave 1 referendum. ` +
+    `Local review fixture — rendered only when \`MOCK_REFERENDUM=1\`.`,
+  type: "GENERAL",
+  status: "ACTIVE",
+  author_address: MOCK_HOLDERS.whale1.address,
+  created_at: "2026-11-01T12:00:00.000Z",
+  updated_at: null,
+  voting_starts_at: "2026-11-07T17:00:00.000Z",
+  voting_ends_at: relativeNow(30 * 24 * 60 * 60 * 1000),
+  quorum_required: 5.0,
+  quorum_achieved: null,
+  votes_for: 1_000_000 * n,
+  votes_against: 100_000,
+  votes_abstain: 5_000,
+  metadata: JSON.stringify({
+    type: "base",
+    links: [],
+    tags: ["governance", "voting-rules", "referendum"],
+    referendum: "wave1-2026",
+    referendumQuestion: n,
+  }),
+}));
 
 function buildSeed(): MockStore {
   const users: MockUserRow[] = [
@@ -859,6 +897,14 @@ Every $OMNOM token trading today is fake. The old chain is dead (Dogechain netwo
         options: BALLOT_V4_OPTIONS_FOR_MOCK,
       }),
     },
+    // ── Wave 1 referendum fixture (local review only) ──────────────────
+    // Three q-tagged ACTIVE proposals so the /vote referendum hub can be
+    // rendered in dev with no external DB: `MOCK_REFERENDUM=1 npm run dev`.
+    // Off by default so the default seed (and every test that counts ACTIVE
+    // proposals) is unchanged.
+    ...(process.env.MOCK_REFERENDUM === "1"
+      ? REFERENDUM_FIXTURE
+      : []),
   ];
 
   const votes: MockVoteRow[] = [

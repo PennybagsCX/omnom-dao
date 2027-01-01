@@ -96,7 +96,7 @@ describe("ChainBallotCards — four-option ballot v4", () => {
       "chain-option-robinhood",
       "chain-option-base",
     ]);
-    expect(screen.getByText("DogeOS, not live yet: vote to wait for DogeOS mainnet")).toBeInTheDocument();
+    expect(screen.getByText("DogeOS, launching imminently: vote to relaunch on DogeOS")).toBeInTheDocument();
     expect(screen.getByText("Ethereum mainnet")).toBeInTheDocument();
     expect(screen.getByText("Robinhood Chain")).toBeInTheDocument();
     expect(screen.getByText("Base")).toBeInTheDocument();
@@ -177,11 +177,11 @@ describe("ChainBallotResults — tally, leading badge, quorum/fallback line", ()
     expect(line).toHaveTextContent(/25 unique wallets/);
     expect(line).not.toHaveTextContent(/ratification vote/);
     // Short option names in the tally rows (Moxie review 2026-12-24).
-    expect(screen.getByTestId("chain-ballot-results")).toHaveTextContent("1. DogeOS, wait for mainnet");
+    expect(screen.getByTestId("chain-ballot-results")).toHaveTextContent("1. DogeOS, launching soon");
     expect(screen.getByTestId("chain-ballot-results")).not.toHaveTextContent(
-      "DogeOS, not live yet: vote to wait for DogeOS mainnet",
+      "DogeOS, launching imminently: vote to relaunch on DogeOS",
     );
-    expect(screen.getByTestId("chain-ballot-verdict")).toHaveTextContent(/DogeOS, wait for mainnet/);
+    expect(screen.getByTestId("chain-ballot-verdict")).toHaveTextContent(/DogeOS, launching soon/);
   });
 
   it("shows Tied, not Leading, when two options share the top power", () => {

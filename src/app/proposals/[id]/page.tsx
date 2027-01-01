@@ -136,6 +136,13 @@ export default function ProposalDetailPage() {
     ProposalStatus.EXECUTED,
   ].includes(proposal.status);
   const totalVotes = votes.totalFor + votes.totalAgainst + votes.totalAbstain;
+  // Before the window opens: the ballot countdown shows time to OPEN, not to
+  // close. Wall-clock read is intentionally render-scoped (same pattern as
+  // chain-ballot.tsx's notStarted).
+  const ballotNotStarted =
+    proposal.votingStartsAt !== null &&
+    // eslint-disable-next-line react-hooks/purity
+    Date.parse(proposal.votingStartsAt) > Date.now();
   // Proposals that opened a voting window get the full results treatment
   // (power-based results + "Who has voted" breakdown), active or closed —
   // matching /vote and /governance-vote. Drafts/pending never voted.
@@ -322,8 +329,20 @@ export default function ProposalDetailPage() {
               <CardContent>
                 {proposal.votingEndsAt && (
                   <div className="mb-4 flex items-center justify-between text-sm">
-                    <span className="font-medium text-muted-foreground">Time remaining</span>
-                    <CountdownTimer endsAt={proposal.votingEndsAt} />
+                    {/* Before the window opens the ballot is not live yet, so
+                        count down to the OPEN (not the close) and say so. Once
+                        open, the countdown is the close: "Time remaining". */}
+                    {ballotNotStarted && proposal.votingStartsAt ? (
+                      <>
+                        <span className="font-medium text-muted-foreground">Opens in</span>
+                        <CountdownTimer endsAt={proposal.votingStartsAt} />
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium text-muted-foreground">Time remaining</span>
+                        <CountdownTimer endsAt={proposal.votingEndsAt} />
+                      </>
+                    )}
                   </div>
                 )}
                 {chainBallot ? (

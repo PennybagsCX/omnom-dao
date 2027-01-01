@@ -22,7 +22,7 @@ vi.mock("@/lib/voting-power", () => ({
 }));
 
 const OPTIONS = [
-  { value: "dogeos", order: 1, label: "DogeOS, not live yet: vote to wait for DogeOS mainnet", live: false, blurb: "NOT LIVE TODAY" },
+  { value: "dogeos", order: 1, label: "DogeOS, launching imminently: vote to relaunch on DogeOS", live: false, blurb: "NOT LIVE TODAY" },
   { value: "ethereum", order: 2, label: "Ethereum mainnet", live: true, blurb: "Live now." },
   { value: "robinhood", order: 3, label: "Robinhood Chain", live: true, blurb: "Live now." },
   { value: "base", order: 4, label: "Base", live: true, blurb: "Live now." },

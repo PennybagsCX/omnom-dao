@@ -31,7 +31,7 @@ describe("BALLOT_V4_OPTIONS — exact ballot v4 roster", () => {
 
   it("uses the copy doc labels verbatim and no Solana anywhere", () => {
     expect(BALLOT_V4_OPTIONS.map((o) => o.label)).toEqual([
-      "DogeOS, not live yet: vote to wait for DogeOS mainnet",
+      "DogeOS, launching imminently: vote to relaunch on DogeOS",
       "Ethereum mainnet",
       "Robinhood Chain",
       "Base",
@@ -88,7 +88,7 @@ describe("getChainOptions", () => {
   it("fills blurb/live from the canonical roster when a saved option omits them", () => {
     const opts = getChainOptions(
       proposal("CHAIN_SELECTION" as ProposalType, {
-        options: [{ value: "dogeos", label: "DogeOS, not live yet: vote to wait for DogeOS mainnet" }],
+        options: [{ value: "dogeos", label: "DogeOS, launching imminently: vote to relaunch on DogeOS" }],
       }),
     );
     expect(opts).toHaveLength(1);
@@ -279,8 +279,8 @@ describe("choiceValueFromLabel", () => {
     expect(choiceValueFromLabel("Ethereum mainnet")).toBe("ethereum-mainnet");
     expect(choiceValueFromLabel("No relaunch")).toBe("no-relaunch");
     // Slug is capped at 48 chars (votes.choice CHECK allows 1-48).
-    expect(choiceValueFromLabel("DogeOS, not live yet: vote to wait for DogeOS mainnet")).toBe(
-      "dogeos-not-live-yet-vote-to-wait-for-dogeos-main",
+    expect(choiceValueFromLabel("DogeOS, launching imminently: vote to relaunch on DogeOS")).toBe(
+      "dogeos-launching-imminently-vote-to-relaunch-on-",
     );
   });
 });

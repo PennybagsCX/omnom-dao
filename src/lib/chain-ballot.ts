@@ -59,14 +59,14 @@ export const BALLOT_V4_OPTIONS: ChainOption[] = [
   {
     value: "dogeos",
     order: 1,
-    label: "DogeOS, not live yet: vote to wait for DogeOS mainnet",
-    shortLabel: "DogeOS, wait for mainnet",
+    label: "DogeOS, launching imminently: vote to relaunch on DogeOS",
+    shortLabel: "DogeOS, launching soon",
     live: false,
     chainId: 1122005,
     blurb:
-      "NOT LIVE TODAY. DogeOS mainnet has not launched. Only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC, no explorer and no published launch date.\n\n" +
-      "Choosing this means the relaunch waits for DogeOS mainnet, then deploys there. When it launches it is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\n" +
-      "Risk to know: the wait is open-ended, nothing is deployed until then, and the testnet could change before mainnet.",
+      "NOT LIVE TODAY, BUT IMMINENT. DogeOS mainnet has not launched yet, and it could launch any day now or within the coming weeks. Until then only the Chikyu testnet is running (chain ID 6281971), with no mainnet RPC and no explorer.\n\n" +
+      "Choosing this means the relaunch waits for DogeOS mainnet, then deploys there. It is the natural home: DOGE-native gas, DOGE heritage, and standard Ethereum address format so every ever-held wallet maps 1:1 with no new wallet.\n\n" +
+      "Risk to know: the wait depends on a launch that has not happened yet, nothing is deployed until then, and the testnet could change before mainnet.",
   },
   {
     value: "ethereum",

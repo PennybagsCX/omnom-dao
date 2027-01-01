@@ -73,7 +73,7 @@ describe("<ClassBreakdownCard /> — chain ballot vs legacy ballot", () => {
     expect(screen.getByText("100.0%")).toBeInTheDocument();
 
     // The dogeos bucket carries count 3 (not 0).
-    const dogeosLabel = screen.getByText("DogeOS, wait for mainnet");
+    const dogeosLabel = screen.getByText("DogeOS, launching soon");
     const dogeosBucket = dogeosLabel.parentElement!;
     expect(dogeosBucket.textContent).toContain("3");
     // An unvoted option still shows 0 (buckets are complete, no missing rows).
@@ -94,7 +94,7 @@ describe("<ClassBreakdownCard /> — chain ballot vs legacy ballot", () => {
     expect(screen.getByText("Abstain")).toBeInTheDocument();
 
     // No chain labels / hint leak into a legacy ballot.
-    expect(screen.queryByText("DogeOS, wait for mainnet")).not.toBeInTheDocument();
+    expect(screen.queryByText("DogeOS, launching soon")).not.toBeInTheDocument();
     expect(screen.queryByText("By chain option")).not.toBeInTheDocument();
 
     // Counts are the legacy numbers (2 For / 1 Against / 0 Abstain).
@@ -109,7 +109,7 @@ describe("<ClassBreakdownCard /> — chain ballot vs legacy ballot", () => {
     render(<ClassBreakdownCard tallies={[zero]} />);
 
     expect(screen.getByText("No ballots yet")).toBeInTheDocument();
-    expect(screen.queryByText("DogeOS, wait for mainnet")).not.toBeInTheDocument();
+    expect(screen.queryByText("DogeOS, launching soon")).not.toBeInTheDocument();
   });
 
   it("ProposalClassRow: chain rows colour segments per option; legacy keeps the tri-colour bar", () => {

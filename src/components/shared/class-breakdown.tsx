@@ -53,7 +53,7 @@ export function ProposalClassRow({ row }: { row: ProposalClassTally }) {
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <HolderBadge holderClass={row.holderClass} size="sm" plain />
-          <span className="truncate text-xs text-text-dim">
+          <span className="min-w-0 break-words text-xs text-text-dim">
             {row.count.toLocaleString()} of {row.eligibleCount.toLocaleString()}{" "}
             wallets voted
           </span>
@@ -107,10 +107,12 @@ export function ProposalClassRow({ row }: { row: ProposalClassTally }) {
       >
         {row.byChoice.map((bc) => (
           <div key={bc.choice} className="flex items-baseline gap-1.5">
-            <span className="font-mono font-bold text-gold tabular-nums">
+            <span className="shrink-0 font-mono font-bold text-gold tabular-nums">
               {bc.count}
             </span>
-            <span className="truncate text-text-dim" title={bc.label}>
+            {/* Wrap, never truncate: the option label is the information. At
+                375px a two-line label is fine; "DogeOS, wait for ..." is not. */}
+            <span className="min-w-0 break-words text-text-dim" title={bc.label}>
               {bc.label}
             </span>
           </div>
