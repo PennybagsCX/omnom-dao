@@ -1,11 +1,13 @@
 # $OMNOM DAO — Brand Standards
 
-> **ULTIMATE source of truth** for the $OMNOM DAO brand identity, color system, typography, dark theme architecture, component patterns, and design guidelines. This document supersedes all prior design references.
+> **ULTIMATE source of truth** for the $OMNOM DAO brand identity, color system, typography, dark theme architecture, component patterns, and design guidelines. This document supersedes all prior design references for the $OMNOM DAO web app UI.
 
 **Version:** 1.0.0
 **Last updated:** 2026-06-26
 **Theme:** Dark-only (no light mode in v1)
 **Status:** Canonical — all UI work must conform to this document
+
+> **Scope (2027-01-02).** This document is the standard for the $OMNOM DAO web app UI (production tokens, Tailwind classes, components: gold #FFD700 / purple #8B5CF6). A separate OMNOM identity kit v1.0 exists in the vault (working proposal, 2027-01-01: Signal Yellow #FFCC00 / Obsidian palette; vault path `3-Projects/OMNOM-brand-kit-v1.0/`) covering brand identity and marketing/campaign artwork. It is not ratified and not committed to this repo; until it is, this file remains the source of truth for app UI and the kit does not change any token here. Do not use the kit's Signal Yellow as a drop-in replacement for `--color-gold`.
 
 ---
 
