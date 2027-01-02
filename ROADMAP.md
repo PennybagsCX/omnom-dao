@@ -5,9 +5,11 @@
 
 ---
 
-## Current Status (2026-09-17)
+## Current Status (2027-01-02)
 
-**Live state:** The Foundational Governance Election closed 2026-09-12 with **Quadratic voting elected (65.7%)** and the model is live ([results](DOCS/ELECTION-RESULTS.md)). The post-election closeout shipped 2026-09-17 (commits `61fe99e`, `f7dd282`, `4a6599d` — CI green, prod-verified):
+**2027-01-01 — Chain Selection vote LIVE.** *Which chain should $OMNOM relaunch on?* — four options (DogeOS · Ethereum mainnet · Robinhood Chain · Base), one ballot per ever-held wallet, quadratic power, 5% quorum. Opened 22:28 ET; closes **2027-01-15 22:30 ET** (2027-01-16 03:30 UTC). Full record: [DOCS/CHAIN-SELECTION-VOTE-2027.md](DOCS/CHAIN-SELECTION-VOTE-2027.md).
+
+**2026 live state:** The Foundational Governance Election closed 2026-09-12 with **Quadratic voting elected (65.7%)** and the model is live ([results](DOCS/ELECTION-RESULTS.md)). The post-election closeout shipped 2026-09-17 (commits `61fe99e`, `f7dd282`, `4a6599d` — CI green, prod-verified):
 
 - ✅ **EXECUTED lifecycle** — admin "record outcome" flow closes the loop on passed proposals; prod schema migrated
 - ✅ **Public audit log** — `audit_log` table now exists (was silently missing) and is publicly readable

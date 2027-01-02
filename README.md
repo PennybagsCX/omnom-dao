@@ -9,7 +9,9 @@ smart contracts and no on-chain interactions — identity is proven via **SIWE
 (EIP-4361)** message signing, verified server-side, then cross-referenced
 against the immutable snapshot via O(log n) binary search.
 
-> **Status (2026-11): live governance operations.** The 16-week P0–P4 build is complete; the Foundational Governance Election elected Quadratic voting (2026-09-12), and the Wave 1 Referendum **closed 2026-11-01** — all three questions finalized EXPIRED below the 5% quorum, with the disclosed consensus-fallback adoption pending owner action. See [`DOCS/STATUS.md`](DOCS/STATUS.md) and [`DOCS/REFERENDUM-WAVE1.md`](DOCS/REFERENDUM-WAVE1.md).
+> **Status (2027-01): the Chain Selection vote is LIVE.** *Which chain should $OMNOM relaunch on?* — four options (DogeOS, Ethereum mainnet, Robinhood Chain, Base), one ballot per ever-held wallet, quadratic voting power, 5 % quorum. Opened **2027-01-01 22:28 ET**; closes **2027-01-15 22:30 ET** (2027-01-16 03:30 UTC). Vote at [dao.omnom.dog/vote](https://dao.omnom.dog/vote) — full record in [`DOCS/CHAIN-SELECTION-VOTE-2027.md`](DOCS/CHAIN-SELECTION-VOTE-2027.md).
+>
+> Before that: the 16-week P0–P4 build is complete; the Foundational Governance Election elected Quadratic voting (2026-09-12), and the Wave 1 Referendum closed 2026-11-01 — all three questions finalized EXPIRED below the 5% quorum, and the disclosed consensus-fallback was recorded. See [`DOCS/STATUS.md`](DOCS/STATUS.md) and [`DOCS/REFERENDUM-WAVE1.md`](DOCS/REFERENDUM-WAVE1.md).
 
 ---
 
@@ -21,6 +23,7 @@ convention:
 
 | Document | Purpose |
 | --- | --- |
+| [`DOCS/CHAIN-SELECTION-VOTE-2027.md`](./DOCS/CHAIN-SELECTION-VOTE-2027.md) | The live Chain Selection vote (Jan 2027): options, window, rules |
 | [`DOCS/TECHNICAL_ARCHITECTURE.md`](./DOCS/TECHNICAL_ARCHITECTURE.md) | System architecture, data flows, security model |
 | [`DOCS/CONTRIBUTOR_ONBOARDING.md`](./DOCS/CONTRIBUTOR_ONBOARDING.md) | Dev setup, workflow, coding standards |
 | [`DOCS/GOVERNANCE_MECHANICS.md`](./DOCS/GOVERNANCE_MECHANICS.md) | Proposal lifecycle, vote rules |
